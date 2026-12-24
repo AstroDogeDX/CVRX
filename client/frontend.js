@@ -2138,8 +2138,25 @@ function applyFriendActivityFilter() {
     });
 }
 
-// Janky Active Instances
+// Active Instances
 // -----------------------------
+function parseActiveInstanceName(name, worldName) {
+    const label = name?.trim() || '';
+    const world = worldName?.trim();
+    if (!label || label === world) {
+        return { title: world || 'Unknown World', id: '' };
+    }
+
+    // A known world boundary also handles custom IDs without a (#...) wrapper.
+    if (world && label.startsWith(world) && /\s/.test(label[world.length])) {
+        return { title: world, id: label.slice(world.length).trim() };
+    }
+
+    // Without a matching world, only split an identifiable trailing ID.
+    const match = label.match(/^(.+)\s+(\(#[^()]+\))$/);
+    return match ? { title: match[1].trimEnd(), id: match[2] } : { title: label, id: '' };
+}
+
 window.API.onActiveInstancesUpdate((_event, activeInstancesData) => {
     // Store active instances globally for use in world details
     activeInstances = activeInstancesData;
@@ -2218,8 +2235,7 @@ window.API.onActiveInstancesUpdate((_event, activeInstancesData) => {
             elementsOfMembers.push(userIcon);
         }
 
-        let instanceName = result.name.substring(0, result.name.length - 10);
-        let instanceID = result.name.slice(-9);
+        const { title, id } = parseActiveInstanceName(result.name, result.world?.name);
 
         // Map instance privacy to proper display names and icons
         let privacyIcon = 'group';
@@ -2264,8 +2280,6 @@ window.API.onActiveInstancesUpdate((_event, activeInstancesData) => {
                 privacyTooltip = 'Friends Instance';
         }
 
-        instanceName = `<span class="instance-privacy-type material-symbols-outlined" data-tooltip="${privacyTooltip}">${privacyIcon}</span>&nbsp;${instanceName}`;
-
         // Depending on whether it's a refresh or not the image might be already loaded
         const worldImageSource = getCachedImage(result?.world?.imageHash);
 
@@ -2280,15 +2294,21 @@ window.API.onActiveInstancesUpdate((_event, activeInstancesData) => {
             className: 'active-instance-node',
             innerHTML:
                 `<img class="active-instance-node--icon" src="${worldImageSource}" data-hash="${result.world.imageHash}"/>
-                <p class="active-instance-node--name">${instanceName}</p>
-                <div class="active-instance-node--id"><div class="region-${result.region}"></div>${instanceID}</div>
+                <div class="active-instance-node--heading">
+                    <span class="active-instance-node--name"><span class="instance-privacy-type material-symbols-outlined" data-tooltip="${privacyTooltip}">${privacyIcon}</span>&nbsp;</span>
+                    <span class="active-instance-node--id"></span>
+                </div>
                 <p class="active-instance-node--users" data-tooltip="Users In Instance"><span class="material-symbols-outlined">person</span>${result.currentPlayerCount}</p>
                 <p class="active-instance-node--friends" data-tooltip="Friends In Instance">${friendDisplay}</p>`,
         });
         activeWorldNode.append(activeWorldUserIconWrapper);
 
-        // Add click handlers for instance name and thumbnail
         const instanceNameElement = activeWorldNode.querySelector('.active-instance-node--name');
+        instanceNameElement.append(title);
+        const flag = createElement('span', { className: `region-${result.region}` });
+        activeWorldNode.querySelector('.active-instance-node--id').append(flag, id);
+
+        // Add click handlers for instance name and thumbnail
         const instanceIconElement = activeWorldNode.querySelector('.active-instance-node--icon');
         
         instanceNameElement.style.cursor = 'pointer';

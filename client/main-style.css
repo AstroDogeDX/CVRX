@@ -3591,11 +3591,11 @@ button {
     max-width: 100%;
     gap: 5px;
     padding: 5px;
-    grid-template-columns: 50px auto 1fr auto auto;
-    grid-template-rows: 15px auto;
+    grid-template-columns: 50px minmax(0, 1fr) auto auto;
+    grid-template-rows: auto 1fr;
     grid-template-areas:
-        "instance-icon instance-name instance-id instance-friends instance-users"
-        "instance-icon instance-user-icons instance-user-icons instance-user-icons instance-user-icons";
+        "instance-icon instance-heading instance-friends instance-users"
+        "instance-icon instance-user-icons instance-user-icons instance-user-icons";
     border-radius: var(--border-radii);
 }
 
@@ -3617,21 +3617,17 @@ button {
     box-shadow: 0 0 5px grey;
 }
 
-.active-instance-node--name {
-    grid-area: instance-name;
+.active-instance-node--heading {
+    grid-area: instance-heading;
     font-size: 16px;
-    overflow: hidden;
-    white-space: nowrap;
-    display: flex;
-    flex-flow: row nowrap;
-    align-items: center;
+    overflow-wrap: anywhere;
 }
 
 .active-instance-node--id {
-    grid-area: instance-id;
+    display: inline-flex;
+    max-width: 100%;
+    vertical-align: middle;
     font-size: 12px;
-    display: flex;
-    flex-flow: row nowrap;
     gap: 3px;
     justify-content: flex-start;
     align-items: center;
@@ -3687,6 +3683,7 @@ button {
 .region-eu,
 .region-us,
 .region-as {
+    flex-shrink: 0;
     width: 16px;
     height: 12px;
 }
@@ -3707,6 +3704,7 @@ button {
 }
 
 .instance-privacy-type {
+    vertical-align: middle;
     font-size: 15px;
     cursor: help;
 }
