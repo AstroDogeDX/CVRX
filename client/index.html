@@ -108,8 +108,11 @@
       </div>
       <!-- SEARCH -->
       <div class="display-wrapper" id="display-search">
-        <input id="search-bar" type="text" placeholder="Type to Search">
-        <div class="search-discover-controls">
+        <label class="content-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input id="search-bar" type="text" placeholder="Search CVR" aria-label="Search CVR">
+        </label>
+        <div class="search-discover-controls content-filters">
           <button class="discover-button" id="discover-new">
             <span class="material-symbols-outlined">new_releases</span>New Content
           </button>
@@ -171,8 +174,11 @@
       </div>
       <!-- FRIENDS -->
       <div class="display-wrapper" id="display-friends">
-        <input class="friends-filter" type="text" placeholder="Type to Filter">
-        <div class="friends-filter-controls">
+        <label class="content-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input class="friends-filter" type="text" placeholder="Filter friends" aria-label="Filter friends">
+        </label>
+        <div class="friends-filter-controls content-filters">
           <button class="filter-button active" data-filter="all">
             <span class="material-symbols-outlined">group</span>All
           </button>
@@ -184,8 +190,11 @@
       </div>
       <!-- AVATARS -->
       <div class="display-wrapper" id="display-avatars">
-        <input id="avatars-filter" type="text" placeholder="Type to Filter">
-        <div class="avatars-filter-controls">
+        <label class="content-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input id="avatars-filter" type="text" placeholder="Filter avatars" aria-label="Filter avatars">
+        </label>
+        <div class="avatars-filter-controls content-filters">
           <button class="filter-button active" data-filter="avtrmine">
             <span class="material-symbols-outlined">emoji_people</span>My Avatars
           </button>
@@ -194,14 +203,14 @@
           </button>
         </div>
         <div class="content-sort" data-content="avatars">
-          <select class="content-sort-order" data-tooltip="Sort by">
+          <select class="content-sort-order" aria-label="Sort by" data-tooltip="Sort by">
             <option value="Name">Name</option>
             <option value="LastUpdated">Last Updated</option>
             <option value="Age">Upload Date</option>
           </select>
-          <button class="content-sort-direction material-symbols-outlined">arrow_upward</button>
+          <button class="content-sort-direction material-symbols-outlined" aria-label="Reverse sort order">arrow_upward</button>
         </div>
-        <button id="avatars-refresh" class="material-symbols-outlined">refresh</button>
+        <button id="avatars-refresh" class="content-refresh material-symbols-outlined" aria-label="Reload avatars" data-tooltip="Reload avatars">refresh</button>
         <div class="avatars-loading hidden">
           <span class="material-symbols-outlined spinner">refresh</span>
           <span>Loading avatars...</span>
@@ -210,21 +219,24 @@
       </div>
       <!-- WORLDS -->
       <div class="display-wrapper" id="display-worlds">
-        <input id="worlds-filter" type="text" placeholder="Type to Filter">
-        <div class="worlds-filter-controls">
+        <label class="content-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input id="worlds-filter" type="text" placeholder="Filter worlds" aria-label="Filter worlds">
+        </label>
+        <div class="worlds-filter-controls content-filters">
           <button class="filter-button active" data-filter="wrldmine">
             <span class="material-symbols-outlined">language</span>My Worlds
           </button>
         </div>
         <div class="content-sort" data-content="worlds">
-          <select class="content-sort-order" data-tooltip="Sort by">
+          <select class="content-sort-order" aria-label="Sort by" data-tooltip="Sort by">
             <option value="Name">Name</option>
             <option value="LastUpdated">Last Updated</option>
             <option value="Age">Upload Date</option>
           </select>
-          <button class="content-sort-direction material-symbols-outlined">arrow_upward</button>
+          <button class="content-sort-direction material-symbols-outlined" aria-label="Reverse sort order">arrow_upward</button>
         </div>
-        <button id="worlds-refresh" class="material-symbols-outlined">refresh</button>
+        <button id="worlds-refresh" class="content-refresh material-symbols-outlined" aria-label="Reload worlds" data-tooltip="Reload worlds">refresh</button>
         <div class="worlds-loading hidden">
           <span class="material-symbols-outlined spinner">refresh</span>
           <span>Loading worlds...</span>
@@ -233,8 +245,11 @@
       </div>
       <!-- PROPS -->
       <div class="display-wrapper" id="display-props">
-        <input id="props-filter" type="text" placeholder="Type to Filter">
-        <div class="props-filter-controls">
+        <label class="content-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input id="props-filter" type="text" placeholder="Filter props" aria-label="Filter props">
+        </label>
+        <div class="props-filter-controls content-filters">
           <button class="filter-button active" data-filter="propmine">
             <span class="material-symbols-outlined">view_in_ar</span>My Props
           </button>
@@ -243,14 +258,14 @@
           </button>
         </div>
         <div class="content-sort" data-content="props">
-          <select class="content-sort-order" data-tooltip="Sort by">
+          <select class="content-sort-order" aria-label="Sort by" data-tooltip="Sort by">
             <option value="Name">Name</option>
             <option value="LastUpdated">Last Updated</option>
             <option value="Age">Upload Date</option>
           </select>
-          <button class="content-sort-direction material-symbols-outlined">arrow_upward</button>
+          <button class="content-sort-direction material-symbols-outlined" aria-label="Reverse sort order">arrow_upward</button>
         </div>
-        <button id="props-refresh" class="material-symbols-outlined">refresh</button>
+        <button id="props-refresh" class="content-refresh material-symbols-outlined" aria-label="Reload props" data-tooltip="Reload props">refresh</button>
         <div class="props-loading hidden">
           <span class="material-symbols-outlined spinner">refresh</span>
           <span>Loading props...</span>
@@ -259,8 +274,11 @@
       </div>
       <!-- GROUPS -->
       <div class="display-wrapper" id="display-groups">
-        <input id="groups-filter" type="text" placeholder="Type to Filter">
-        <div class="groups-filter-controls">
+        <label class="content-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input id="groups-filter" type="text" placeholder="Filter groups" aria-label="Filter groups">
+        </label>
+        <div class="groups-filter-controls content-filters">
           <button class="filter-button active" data-filter="all">
             <span class="material-symbols-outlined">workspaces</span>All
           </button>
@@ -271,7 +289,7 @@
             <span class="material-symbols-outlined">group</span>Joined
           </button>
         </div>
-        <button id="groups-refresh" class="material-symbols-outlined">refresh</button>
+        <button id="groups-refresh" class="content-refresh material-symbols-outlined" aria-label="Reload groups" data-tooltip="Reload groups">refresh</button>
         <div class="groups-loading hidden">
           <span class="material-symbols-outlined spinner">refresh</span>
           <span>Loading groups...</span>
