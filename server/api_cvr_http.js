@@ -27,6 +27,14 @@ const UnauthenticatedCVRApi = axios.create({
 // (e.g. Authenticate, which feeds `username` / `accessKey` into HTTP headers
 // for subsequent requests and must not have them entity-escaped).
 
+function requestError(error) {
+    const result = new Error(error.response?.data?.message || `Error:\n${error.stack}\n${error.toString()}`);
+    result.status = error.response?.status;
+    const retry = error.response?.headers?.['retry-after'];
+    if (retry) result.retryAt = Number.isFinite(Number(retry)) ? Date.now() + Number(retry) * 1000 : Date.parse(retry);
+    return result;
+}
+
 async function Get(url, authenticated = true, apiVersion = 1, escapeResponse = true) {
     try {
         const response = await (authenticated ? (apiVersion === 1 ? CVRApi : CVRApiV2) : UnauthenticatedCVRApi).get(url);
@@ -35,10 +43,7 @@ async function Get(url, authenticated = true, apiVersion = 1, escapeResponse = t
     }
     catch (error) {
         log.error(`[GET] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.toString(), error.stack, error?.response?.data);
-        if (error?.response?.data?.message) {
-            throw new Error(error.response.data.message);
-        }
-        throw new Error(`Error:\n${error.stack}\n${error.toString()}`);
+        throw requestError(error);
     }
 }
 
@@ -50,10 +55,7 @@ async function Post(url, data, authenticated = true, apiVersion = 1, escapeRespo
     }
     catch (error) {
         log.error(`[Post] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.toString(), error.stack, error?.response?.data);
-        if (error?.response?.data?.message) {
-            throw new Error(error.response.data.message);
-        }
-        throw new Error(`Error:\n${error.stack}\n${error.toString()}`);
+        throw requestError(error);
     }
 }
 
@@ -293,9 +295,25 @@ exports.GetUserStats = async () => await Get('/public/userstats', false);
 exports.GetRemoteConfig = async () => await Get('/remoteconfig');
 exports.SetMatureContentVisibility = async (enabled) => await Post('/account/settings/matureContent', { enabled: enabled });
 
+// Only fall back for incompatible routes or response shapes. Never retry
+// throttling, authentication failures or timeouts against another version.
+const unsupportedRoute = error => [404, 405, 501].includes(error.status);
+const userList = items => Array.isArray(items) && items.every(item => typeof item?.id === 'string' && item.id && typeof item.name === 'string');
+async function compatibleRead(url, valid) {
+    try {
+        const data = await Get(url, true, 2);
+        if (valid(data)) return data;
+    } catch (error) {
+        if (!unsupportedRoute(error)) throw error;
+    }
+    const data = await Get(url);
+    if (!valid(data)) throw new Error('Invalid response for ' + url);
+    return data;
+}
+
 // Friends
-exports.GetMyFriends = async () => await Get('/friends');
-exports.GetMyFriendRequests = async () => await Get('/friends/requests');
+exports.GetMyFriends = () => compatibleRead('/friends', userList);
+exports.GetMyFriendRequests = () => compatibleRead('/friends/requests', userList);
 
 // Users
 exports.GetUserById = async (userId) => await Get(`/users/${userId}`);
@@ -315,11 +333,16 @@ exports.RemoveAvatarShare = async (avatarId, userId) => await Delete(`/avatars/$
 
 // Categories
 exports.GetCategories = async () => await Get('/categories');
-exports.AssignCategory = async (type, contentGuid, categoryIds) => await Post('/categories/assign', {
-    Uuid: contentGuid,
-    CategoryType: type,
-    Categories: categoryIds,
-});
+exports.AssignCategory = async (type, contentGuid, categoryIds) => {
+    if (type === CategoryType.FRIENDS) {
+        try {
+            return await Post(`/friends/${contentGuid}/categories`, { categories: categoryIds }, true, 2);
+        } catch (error) {
+            if (!unsupportedRoute(error)) throw error;
+        }
+    }
+    return Post('/categories/assign', { Uuid: contentGuid, CategoryType: type, Categories: categoryIds });
+};
 exports.CreateCategory = async (type, categoryName) => await Post(`/categories/${type}`, {name: categoryName});
 exports.DeleteCategory = async (type, categoryId) => await Delete(`/categories/${type}/${categoryId}`);
 exports.ReorderCategories = async (type, newOrderedCategoryIds) => await Patch(`/categories/${type}`, {order: newOrderedCategoryIds});
@@ -338,7 +361,8 @@ exports.AddPropShare = async (propId, userId) => await Post(`/spawnables/${propI
 exports.RemovePropShare = async (propId, userId) => await Delete(`/spawnables/${propId}/shares/${userId}`);
 
 // Instances
-exports.GetInstanceById = async (instanceId) => await Get(`/instances/${instanceId}`);
+exports.GetInstanceById = instanceId => compatibleRead(`/instances/${instanceId}`, instance =>
+    instance?.id && instance.world?.id && (instance.members === null || userList(instance.members)));
 exports.JoinInstance = async (instanceId) => await Get(`/instances/${instanceId}/join`);
 exports.GetInstancePortalById = async (instanceId) => await Get(`/portals/instance/${instanceId}`);
 

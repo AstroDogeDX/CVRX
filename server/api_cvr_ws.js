@@ -165,6 +165,8 @@ const COALESCE_FLUSH_MS = 200;
 const COALESCE_EXEMPT_TYPES = new Set([
     RESPONSE_TYPE.MENU_POPUP,
     RESPONSE_TYPE.HUD_MESSAGE,
+    // Type 11 has null Data and Message. Debounce its HTTP refresh in Core.
+    RESPONSE_TYPE.FRIEND_LIST_UPDATED,
 ]);
 
 const coalesceState = new Map();
@@ -455,14 +457,13 @@ const GetRequestName = (value) => Object.keys(RequestType).find(key => RequestTy
 
 function SendRequest(requestType, data) {
     if (!previousSocket || previousSocket.readyState !== WebSocket.OPEN) {
-        log.error(`[SendRequest] Attempted to send a ${GetRequestName(requestType)} request while the socket was not Opened! readyState: ${previousSocket.readyState}`);
-        return;
+        throw new Error(`Cannot send ${GetRequestName(requestType)} while disconnected`);
     }
     // Prepare the request json and send
-    previousSocket.send(JSON.stringify({
-        RequestType: requestType,
-        Data: data,
-    }));
+    return new Promise((resolve, reject) => {
+        previousSocket.send(JSON.stringify({ RequestType: requestType, Data: data }),
+            error => error ? reject(error) : resolve());
+    });
 }
 
 // Friendship

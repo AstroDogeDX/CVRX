@@ -76,6 +76,7 @@ exports.Load = async () => {
         CustomNotificationCorner: 'bottom-right',
         NotificationSoundsEnabled: true,
         SuppressPostLoginNotifications: true,
+        VerifyRelationships: false,
         NotificationVolume: 1.0,
         XSOverlayNotificationsEnabled: true,
         ContentSort: {
@@ -445,6 +446,11 @@ exports.UpdateConfig = async (newConfigSettings) => {
         config.NotificationSoundsEnabled = enabled;
     }
 
+    if (Object.hasOwn(newConfigSettings, 'VerifyRelationships')) {
+        if (typeof newConfigSettings.VerifyRelationships !== 'boolean') throw new Error('Expected a boolean for VerifyRelationships');
+        config.VerifyRelationships = newConfigSettings.VerifyRelationships;
+    }
+
     if (Object.prototype.hasOwnProperty.call(newConfigSettings, 'SuppressPostLoginNotifications')) {
         const enabled = newConfigSettings.SuppressPostLoginNotifications;
 
@@ -517,6 +523,7 @@ exports.GetConfig = () => ({
     CustomNotificationCorner: config.CustomNotificationCorner,
     NotificationSoundsEnabled: config.NotificationSoundsEnabled,
     SuppressPostLoginNotifications: config.SuppressPostLoginNotifications,
+    VerifyRelationships: config.VerifyRelationships === true,
     NotificationVolume: config.NotificationVolume,
     XSOverlayNotificationsEnabled: config.XSOverlayNotificationsEnabled,
     ContentSort: config.ContentSort,

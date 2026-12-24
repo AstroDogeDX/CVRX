@@ -284,6 +284,8 @@ export function handleFriendsRefresh(friends, isRefresh) {
     const friendsBarNode = document.querySelector('.friends-sidebar-container');
     const friendsListNode = document.querySelector('.friends-wrapper');
 
+    const sidebarScroll = friendsBarNode.scrollTop;
+    const listScroll = friendsListNode.scrollTop;
     let totalFriends = 0;
 
     // Friends Sidebar Categories (ordered as they should appear)
@@ -550,6 +552,10 @@ export function handleFriendsRefresh(friends, isRefresh) {
 
         friendsBarNode.appendChild(category);
     }
+
+    applyFriendFilter(document.querySelector('.friends-filter-controls .filter-button.active')?.dataset.filter || 'all');
+    friendsBarNode.scrollTop = sidebarScroll;
+    friendsListNode.scrollTop = listScroll;
 
     // Update the Total Friend Counter :)
     document.querySelector('#friend-count').textContent = totalFriends;

@@ -115,6 +115,8 @@ contextBridge.exposeInMainWorld('API', {
     onActiveInstancesUpdate: (callback) => ipcRenderer.on('active-instances-update', callback),
 
     // Friendship
+    onRelationshipsChanged: callback => ipcRenderer.on('relationships-changed', callback),
+    verifyRelationships: (profile, visible) => ipcRenderer.send('verify-relationships', profile, visible),
     sendFriendRequest: (userId) => ipcRenderer.invoke('friend-request-send', userId),
     acceptFriendRequest: (userId) => ipcRenderer.invoke('friend-request-accept', userId),
     declineFriendRequest: (userId) => ipcRenderer.invoke('friend-request-decline', userId),

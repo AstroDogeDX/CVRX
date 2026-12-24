@@ -1321,19 +1321,13 @@ async function loadTabContent(tab, entityId) {
                         case 'Trial':     roleLabel = 'Trial';     roleIcon = 'school'; break;
                     }
                     icon = roleIcon;
-                    // Add friend indicator if applicable
-                    const friendIndicator = item.isFriend ?
-                        `<div class="friend-indicator">
-                            <span class="material-symbols-outlined">group</span>Friend
-                        </div>` : '';
-                    // Add blocked indicator if applicable
-                    const blockedIndicator = item.isBlocked ?
-                        `<div class="blocked-indicator">
-                            <span class="material-symbols-outlined">block</span>Blocked
-                        </div>` : '';
                     additionalInfo = `
-                        ${friendIndicator}
-                        ${blockedIndicator}
+                        <div class="friend-indicator" ${item.isFriend ? '' : 'hidden'}>
+                            <span class="material-symbols-outlined">group</span>Friend
+                        </div>
+                        <div class="blocked-indicator" ${item.isBlocked ? '' : 'hidden'}>
+                            <span class="material-symbols-outlined">block</span>Blocked
+                        </div>
                         <div class="card-detail">
                             <span class="material-symbols-outlined">${icon}</span>${roleLabel}
                         </div>`;
@@ -1355,7 +1349,7 @@ async function loadTabContent(tab, entityId) {
                         const memberImgSrc = getCachedImage(member.imageHash);
                         const memberClasses = member.isFriend ? 'instance-user-icon friend' : 'instance-user-icon';
                         const blockedClass = member.isBlocked ? ' blocked' : '';
-                        userIconsHtml += `<img src="${escapeHtml(memberImgSrc)}" class="${memberClasses}${blockedClass}" data-hash="${escapeHtml(member.imageHash)}" data-tooltip="${apiTextHtml(member.name)}" />`;
+                        userIconsHtml += `<img src="${escapeHtml(memberImgSrc)}" class="${memberClasses}${blockedClass}" data-hash="${escapeHtml(member.imageHash)}" data-member-id="${escapeHtml(member.id)}" data-tooltip="${apiTextHtml(member.name)}" />`;
                     });
                     
                     if (remainingCount > 0) {
@@ -1425,6 +1419,7 @@ async function loadTabContent(tab, entityId) {
                     },
                 });
 
+                if (tab === 'users') itemNode.dataset.memberId = item.id;
                 // Set placeholder background image
                 const thumbnailContainer = itemNode.querySelector('.thumbnail-container');
                 setImageSource(thumbnailContainer, item.imageHash, true);
@@ -1437,6 +1432,26 @@ async function loadTabContent(tab, entityId) {
         log(`Error loading ${tab}:`, error);
     }
 }
+
+// Patch the current profile and member badges without reloading tabs or editors.
+window.API.onRelationshipsChanged((_event, changes) => {
+    const byId = new Map(changes.map(change => [change.id, change]));
+    const profile = document.querySelector('[data-profile-id]');
+    const flags = byId.get(profile?.dataset.profileId);
+    if (flags) profile.dispatchEvent(new CustomEvent('relationship-change', { detail: flags }));
+
+    document.querySelectorAll('[data-member-id]').forEach(element => {
+        const change = byId.get(element.dataset.memberId);
+        if (!change) return;
+        if (element.matches('.instance-user-icon')) {
+            element.classList.toggle('friend', change.isFriend);
+            element.classList.toggle('blocked', change.isBlocked);
+        } else {
+            element.querySelector('.friend-indicator').hidden = !change.isFriend;
+            element.querySelector('.blocked-indicator').hidden = !change.isBlocked;
+        }
+    });
+});
 
 window.API.onFriendsRefresh((_event, friends, isRefresh) => {
     handleFriendsRefresh(friends, isRefresh);
@@ -2208,6 +2223,7 @@ window.API.onActiveInstancesUpdate((_event, activeInstancesData) => {
                 src: userIconSource,
                 onClick: () => ShowDetailsWrapper(DetailsType.User, member.id),
             });
+            userIcon.dataset.playerId = member.id;
             userIcon.dataset.hash = member.imageHash;
             userIcon.dataset.tooltip = decodeHtmlEntities(member.name);
 
@@ -2321,7 +2337,9 @@ window.API.onActiveInstancesUpdate((_event, activeInstancesData) => {
     }
 
     // Replace previous search results with the new ones
+    const scrollTop = homeActivity.scrollTop;
     homeActivity.replaceChildren(...elementsOfResults);
+    homeActivity.scrollTop = scrollTop;
     applyTooltips();
 });
 
@@ -2746,11 +2764,12 @@ window.API.onFriendRequests((_event, friendRequests) => {
             tooltip: 'Accept Friend Request',
             onClick: async () => {
                 try {
+                    acceptButton.disabled = declineButton.disabled = true;
                     await window.API.acceptFriendRequest(friendRequest.id);
-                    window.API.refreshFriendRequests();
-                    // The count will be updated when the new friend requests are received
                 } catch (error) {
-                    pushToast('Failed to accept friend request', 'error');
+                    pushToast('Could not confirm friend request acceptance', 'error');
+                } finally {
+                    acceptButton.disabled = declineButton.disabled = false;
                 }
             },
         });
@@ -2761,11 +2780,12 @@ window.API.onFriendRequests((_event, friendRequests) => {
             tooltip: 'Decline Friend Request',
             onClick: async () => {
                 try {
+                    acceptButton.disabled = declineButton.disabled = true;
                     await window.API.declineFriendRequest(friendRequest.id);
-                    window.API.refreshFriendRequests();
-                    // The count will be updated when the new friend requests are received
                 } catch (error) {
                     pushToast('Failed to decline friend request', 'error');
+                } finally {
+                    acceptButton.disabled = declineButton.disabled = false;
                 }
             },
         });
@@ -3423,8 +3443,33 @@ async function updateMatureContentSetting() {
     }
 }
 
+const verifyRelationships = document.getElementById('setting-verify-relationships');
+verifyRelationships.addEventListener('change', async () => {
+    try {
+        await window.API.updateConfig({ VerifyRelationships: verifyRelationships.checked });
+    } catch {
+        verifyRelationships.checked = !verifyRelationships.checked;
+        pushToast('Failed to save relationship settings', 'error');
+    }
+});
+
+setInterval(() => {
+    if (!verifyRelationships.checked || document.hidden || !currentActiveUser) return;
+    const profile = document.querySelector('[data-profile-id]');
+    const visible = new Set();
+    const detailsOpen = document.querySelector('.details-shade').getClientRects().length;
+    const selector = detailsOpen ? '[data-member-id]' : '[data-player-id], [data-friend-id]';
+    for (const element of document.querySelectorAll(selector)) {
+        const rect = element.getBoundingClientRect();
+        if (!rect.width || !rect.height || rect.bottom <= 0 || rect.top >= innerHeight) continue;
+        visible.add(element.dataset.memberId || element.dataset.playerId || element.dataset.friendId);
+    }
+    window.API.verifyRelationships(profile?.getClientRects().length ? profile.dataset.profileId : null, [...visible]);
+}, 60000);
+
 // Load initial settings from config
 window.API.getConfig().then(config => {
+    verifyRelationships.checked = !!config?.VerifyRelationships;
     if (config && config.CloseToSystemTray !== undefined) {
         closeToTrayCheckbox.checked = config.CloseToSystemTray;
     }
