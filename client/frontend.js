@@ -49,7 +49,6 @@ import {
     applyAvatarFilter,
     loadWorldCategories,
     handleWorldsRefresh,
-    handleWorldsByCategoryRefresh,
     initializeWorldsPage,
     setupWorldsTextFilter,
     applyWorldFilter,
@@ -58,6 +57,7 @@ import {
     initializePropsPage,
     setupPropsTextFilter,
     applyPropFilter,
+    handleUserContentFailed,
     refreshContentAfterFavoritesUpdate,
     resetUserContentCache
 } from './astrolib/user_content.js';
@@ -2911,11 +2911,6 @@ window.API.onGetActiveUserWorlds((_event, ourWorlds) => {
     handleWorldsRefresh(ourWorlds);
 });
 
-// Add event listener for worlds category refresh
-window.API.onWorldsByCategoryRefresh((_event, categoryId, worlds) => {
-    handleWorldsByCategoryRefresh(categoryId, worlds);
-});
-
 // Janky active user avatars
 window.API.onGetActiveUserAvatars((_event, ourAvatars) => {
     handleAvatarsRefresh(ourAvatars);
@@ -2924,6 +2919,11 @@ window.API.onGetActiveUserAvatars((_event, ourAvatars) => {
 // Janky active user props
 window.API.onGetActiveUserProps((_event, ourProps) => {
     handlePropsRefresh(ourProps);
+});
+
+// Janky active user content failed
+window.API.onActiveUserContentFailed((_event, contentType) => {
+    handleUserContentFailed(contentType);
 });
 
 // Janky recent activity
@@ -3746,6 +3746,38 @@ document.querySelector('#props-refresh')?.addEventListener('click', () => {
     window.API.refreshGetActiveUserProps();
 });
 
+document.querySelectorAll('.content-sort').forEach(async (container) => {
+    const contentType = container.dataset.content;
+    const orderDropdown = container.querySelector('.content-sort-order');
+    const directionButton = container.querySelector('.content-sort-direction');
+    let sort;
+
+    const showSort = (newSort) => {
+        sort = newSort;
+        orderDropdown.value = sort.order;
+        directionButton.textContent = sort.ascending ? 'arrow_upward' : 'arrow_downward';
+        directionButton.dataset.tooltip = sort.ascending ? 'Ascending' : 'Descending';
+    };
+
+    const changeSort = async (newSort) => {
+        const previousSort = sort;
+        showSort(newSort);
+        try {
+            await window.API.updateConfig({ ContentSort: { [contentType]: newSort } });
+            document.querySelector(`#${contentType}-refresh`).click();
+        }
+        catch (error) {
+            showSort(previousSort);
+            pushToast(`Error saving setting: ${error}`, 'error');
+        }
+    };
+
+    orderDropdown.addEventListener('change', () => changeSort({ ...sort, order: orderDropdown.value }));
+    directionButton.addEventListener('click', () => changeSort({ ...sort, ascending: !sort.ascending }));
+
+    showSort((await window.API.getConfig()).ContentSort[contentType]);
+});
+
 // Props and World functions moved to user_content.js module
 
 // Function to handle new content discovery
@@ -3764,9 +3796,6 @@ async function handleNewContentDiscovery() {
     searchBar.disabled = true;
 
     try {
-        // Import the data objects from user_content module
-        const userContentModule = await import('./astrolib/user_content.js');
-        
         // Get search output containers
         const searchOutputUsers = document.querySelector('.search-output--users');
         const searchOutputWorlds = document.querySelector('.search-output--worlds');
@@ -3778,199 +3807,137 @@ async function handleNewContentDiscovery() {
         const avatarResults = [];
         const propsResults = [];
 
-        // Check if we have any data, if not, try to refresh content first
-        if (Object.keys(userContentModule.avatarsData).length === 0 && 
-            Object.keys(userContentModule.worldsData).length === 0 && 
-            Object.keys(userContentModule.propsData).length === 0) {
-            
-            log('No data found, refreshing content first...');
-            
-            // Create promises that resolve when the data is actually loaded
-            const avatarsPromise = new Promise((resolve) => {
-                const checkAvatarsData = () => {
-                    if (Object.keys(userContentModule.avatarsData).length > 0) {
-                        resolve();
-                    } else {
-                        setTimeout(checkAvatarsData, 100);
-                    }
-                };
-                checkAvatarsData();
+        // We need to fetch from the system categories directly
+        // since these are not included in the user's regular collections
+        const [avatars, props, newWorlds] = await Promise.all([
+            window.API.getAvatarsByCategory('new'),
+            window.API.getPropsByCategory('new'),
+            window.API.getWorldsByCategory('wrldnew', 0, 'Default', 'Ascending').catch(error => {
+                log('Error fetching new worlds:', error);
+                pushToast('Error fetching new worlds', 'error');
+                return [];
+            }),
+        ]);
+
+        // Process new avatars
+        for (const avatar of avatars) {
+            const creatorInfo = avatar.author ?
+                `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${avatar.author.name}</p>` : '';
+
+            const additionalInfo = `
+                ${creatorInfo}
+                <div class="search-result-detail">
+                    <span class="material-symbols-outlined">person_outline</span>Avatar
+                </div>`;
+
+            let searchResult = createElement('div', {
+                className: 'search-output--node',
+                innerHTML: `
+                    <div class="thumbnail-container">
+                        <img src="img/ui/placeholder.png" data-hash="${avatar.imageHash}" class="hidden"/>
+                    </div>
+                    <div class="search-result-content">
+                        <p class="search-result-name">${avatar.name}</p>
+                        <p class="search-result-type">avatar</p>
+                        ${additionalInfo}
+                    </div>
+                `,
+                onClick: () => ShowDetailsWrapper(DetailsType.Avatar, avatar.id),
             });
-            
-            const propsPromise = new Promise((resolve) => {
-                const checkPropsData = () => {
-                    if (Object.keys(userContentModule.propsData).length > 0) {
-                        resolve();
-                    } else {
-                        setTimeout(checkPropsData, 100);
-                    }
-                };
-                checkPropsData();
-            });
-            
-            // Trigger refresh calls
-            const refreshPromises = Promise.all([
-                window.API.refreshGetActiveUserAvatars(),
-                window.API.refreshGetActiveUserWorlds(), 
-                window.API.refreshGetActiveUserProps()
-            ]);
-            
-            // Wait for both refresh calls to complete AND data to be populated
-            await Promise.all([
-                refreshPromises,
-                avatarsPromise,
-                propsPromise
-            ]);
-            
-            log('Data refresh completed and populated');
-            
-            // Set loading flags to prevent duplicate loading when navigating to My Content pages
-            const displayAvatars = document.querySelector('#display-avatars');
-            const displayWorlds = document.querySelector('#display-worlds');
-            const displayProps = document.querySelector('#display-props');
-            
-            if (displayAvatars) displayAvatars.setAttribute('loaded-avatars', '');
-            if (displayWorlds) displayWorlds.setAttribute('loaded-worlds', '');
-            if (displayProps) displayProps.setAttribute('loaded-props', '');
-            
-            log('Set loading flags for avatars, worlds, and props pages');
+
+            // Set background image - use cached image if available, otherwise placeholder
+            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
+            const cachedImage = getCachedImage(avatar.imageHash);
+            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
+            thumbnailContainer.style.backgroundSize = 'cover';
+            thumbnailContainer.dataset.hash = avatar.imageHash;
+
+            avatarResults.push(searchResult);
         }
 
-        // Filter avatars for 'avtr_new' category
-        Object.values(userContentModule.avatarsData || {}).forEach(avatar => {
-            if (avatar.categories && avatar.categories.includes('avtr_new')) {
-                log(`Found new avatar: ${avatar.name} with categories: ${JSON.stringify(avatar.categories)}`);
-                
-                const creatorInfo = avatar.author ? 
-                    `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${avatar.author.name}</p>` : '';
+        log(`Fetched ${newWorlds.length} new worlds from wrldnew category`);
 
-                const additionalInfo = `
-                    ${creatorInfo}
-                    <div class="search-result-detail">
-                        <span class="material-symbols-outlined">person_outline</span>Avatar
-                    </div>`;
-
-                let searchResult = createElement('div', {
-                    className: 'search-output--node',
-                    innerHTML: `
-                        <div class="thumbnail-container">
-                            <img src="img/ui/placeholder.png" data-hash="${avatar.imageHash}" class="hidden"/>
-                        </div>
-                        <div class="search-result-content">
-                            <p class="search-result-name">${avatar.name}</p>
-                            <p class="search-result-type">avatar</p>
-                            ${additionalInfo}
-                        </div>
-                    `,
-                    onClick: () => ShowDetailsWrapper(DetailsType.Avatar, avatar.id),
-                });
-
-                // Set background image - use cached image if available, otherwise placeholder
-                const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-                const cachedImage = getCachedImage(avatar.imageHash);
-                thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-                thumbnailContainer.style.backgroundSize = 'cover';
-                thumbnailContainer.dataset.hash = avatar.imageHash;
-
-                avatarResults.push(searchResult);
+        // Process new worlds
+        for (const world of newWorlds) {
+            // Handle tags if available
+            let tagsList = '';
+            if (world.tags && world.tags.length > 0) {
+                const tagElements = world.tags.slice(0, 3).map(tag =>
+                    `<span class="world-tag">${tag}</span>`
+                ).join('');
+                tagsList = `<div class="world-tags">${tagElements}</div>`;
             }
-        });
 
-        // For worlds, we need to fetch from the 'wrldnew' system category directly
-        // since these are not included in the user's regular world collection
-        try {
-            log('Fetching new worlds from wrldnew category...');
-            const newWorlds = await window.API.getWorldsByCategory('wrldnew', 0, 'Default', 'Ascending');
-            log(`Fetched ${newWorlds.length} new worlds from wrldnew category`);
-            
-            // Process new worlds
-            for (const world of newWorlds) {
-                // Handle tags if available
-                let tagsList = '';
-                if (world.tags && world.tags.length > 0) {
-                    const tagElements = world.tags.slice(0, 3).map(tag =>
-                        `<span class="world-tag">${tag}</span>`
-                    ).join('');
-                    tagsList = `<div class="world-tags">${tagElements}</div>`;
-                }
+            const creatorInfo = world.author ?
+                `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${world.author.name}</p>` : '';
 
-                const creatorInfo = world.author ? 
-                    `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${world.author.name}</p>` : '';
+            const additionalInfo = `
+                ${creatorInfo}
+                ${tagsList}
+                <div class="search-result-detail">
+                    <span class="material-symbols-outlined">travel_explore</span>Explore
+                </div>`;
 
-                const additionalInfo = `
-                    ${creatorInfo}
-                    ${tagsList}
-                    <div class="search-result-detail">
-                        <span class="material-symbols-outlined">travel_explore</span>Explore
-                    </div>`;
+            let searchResult = createElement('div', {
+                className: 'search-output--node',
+                innerHTML: `
+                    <div class="thumbnail-container">
+                        <img src="img/ui/placeholder.png" data-hash="${world.imageHash}" class="hidden"/>
+                    </div>
+                    <div class="search-result-content">
+                        <p class="search-result-name">${world.name}</p>
+                        <p class="search-result-type">world</p>
+                        ${additionalInfo}
+                    </div>
+                `,
+                onClick: () => ShowDetailsWrapper(DetailsType.World, world.id),
+            });
 
-                let searchResult = createElement('div', {
-                    className: 'search-output--node',
-                    innerHTML: `
-                        <div class="thumbnail-container">
-                            <img src="img/ui/placeholder.png" data-hash="${world.imageHash}" class="hidden"/>
-                        </div>
-                        <div class="search-result-content">
-                            <p class="search-result-name">${world.name}</p>
-                            <p class="search-result-type">world</p>
-                            ${additionalInfo}
-                        </div>
-                    `,
-                    onClick: () => ShowDetailsWrapper(DetailsType.World, world.id),
-                });
+            // Set background image - use cached image if available, otherwise placeholder
+            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
+            const cachedImage = getCachedImage(world.imageHash);
+            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
+            thumbnailContainer.style.backgroundSize = 'cover';
+            thumbnailContainer.dataset.hash = world.imageHash;
 
-                // Set placeholder background image
-                const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-                thumbnailContainer.style.backgroundImage = 'url(\'img/ui/placeholder.png\')';
-                thumbnailContainer.style.backgroundSize = 'cover';
-                thumbnailContainer.dataset.hash = world.imageHash;
-
-                worldsResults.push(searchResult);
-            }
-        } catch (error) {
-            log('Error fetching new worlds:', error);
-            pushToast('Error fetching new worlds', 'error');
+            worldsResults.push(searchResult);
         }
 
-        // Filter props for 'prop_new' category
-        Object.values(userContentModule.propsData || {}).forEach(prop => {
-            if (prop.categories && prop.categories.includes('prop_new')) {
-                log(`Found new prop: ${prop.name} with categories: ${JSON.stringify(prop.categories)}`);
-                
-                const creatorInfo = prop.author ? 
-                    `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${prop.author.name}</p>` : '';
+        // Process new props
+        for (const prop of props) {
+            const creatorInfo = prop.author ?
+                `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${prop.author.name}</p>` : '';
 
-                const additionalInfo = `
-                    ${creatorInfo}
-                    <div class="search-result-detail">
-                        <span class="material-symbols-outlined">category</span>Prop
-                    </div>`;
+            const additionalInfo = `
+                ${creatorInfo}
+                <div class="search-result-detail">
+                    <span class="material-symbols-outlined">category</span>Prop
+                </div>`;
 
-                let searchResult = createElement('div', {
-                    className: 'search-output--node',
-                    innerHTML: `
-                        <div class="thumbnail-container">
-                            <img src="img/ui/placeholder.png" data-hash="${prop.imageHash}" class="hidden"/>
-                        </div>
-                        <div class="search-result-content">
-                            <p class="search-result-name">${prop.name}</p>
-                            <p class="search-result-type">prop</p>
-                            ${additionalInfo}
-                        </div>
-                    `,
-                    onClick: () => ShowDetailsWrapper(DetailsType.Prop, prop.id),
-                });
+            let searchResult = createElement('div', {
+                className: 'search-output--node',
+                innerHTML: `
+                    <div class="thumbnail-container">
+                        <img src="img/ui/placeholder.png" data-hash="${prop.imageHash}" class="hidden"/>
+                    </div>
+                    <div class="search-result-content">
+                        <p class="search-result-name">${prop.name}</p>
+                        <p class="search-result-type">prop</p>
+                        ${additionalInfo}
+                    </div>
+                `,
+                onClick: () => ShowDetailsWrapper(DetailsType.Prop, prop.id),
+            });
 
-                // Set background image - use cached image if available, otherwise placeholder
-                const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-                const cachedImage = getCachedImage(prop.imageHash);
-                thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-                thumbnailContainer.style.backgroundSize = 'cover';
-                thumbnailContainer.dataset.hash = prop.imageHash;
+            // Set background image - use cached image if available, otherwise placeholder
+            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
+            const cachedImage = getCachedImage(prop.imageHash);
+            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
+            thumbnailContainer.style.backgroundSize = 'cover';
+            thumbnailContainer.dataset.hash = prop.imageHash;
 
-                propsResults.push(searchResult);
-            }
-        });
+            propsResults.push(searchResult);
+        }
 
         log(`New content discovery results: Avatars: ${avatarResults.length}, Worlds: ${worldsResults.length}, Props: ${propsResults.length}`);
 
@@ -4037,9 +4004,6 @@ async function handleRecentlyUpdatedDiscovery() {
     searchBar.disabled = true;
 
     try {
-        // Import the data objects from user_content module
-        const userContentModule = await import('./astrolib/user_content.js');
-        
         // Get search output containers
         const searchOutputUsers = document.querySelector('.search-output--users');
         const searchOutputWorlds = document.querySelector('.search-output--worlds');
@@ -4051,199 +4015,137 @@ async function handleRecentlyUpdatedDiscovery() {
         const avatarResults = [];
         const propsResults = [];
 
-        // Check if we have any data, if not, try to refresh content first
-        if (Object.keys(userContentModule.avatarsData).length === 0 && 
-            Object.keys(userContentModule.worldsData).length === 0 && 
-            Object.keys(userContentModule.propsData).length === 0) {
-            
-            log('No data found, refreshing content first...');
-            
-            // Create promises that resolve when the data is actually loaded
-            const avatarsPromise = new Promise((resolve) => {
-                const checkAvatarsData = () => {
-                    if (Object.keys(userContentModule.avatarsData).length > 0) {
-                        resolve();
-                    } else {
-                        setTimeout(checkAvatarsData, 100);
-                    }
-                };
-                checkAvatarsData();
+        // We need to fetch from the system categories directly
+        // since these are not included in the user's regular collections
+        const [avatars, props, recentlyUpdatedWorlds] = await Promise.all([
+            window.API.getAvatarsByCategory('recentlyUpdated'),
+            window.API.getPropsByCategory('recentlyUpdated'),
+            window.API.getWorldsByCategory('wrldrecentlyupdated', 0, 'Default', 'Ascending').catch(error => {
+                log('Error fetching recently updated worlds:', error);
+                pushToast('Error fetching recently updated worlds', 'error');
+                return [];
+            }),
+        ]);
+
+        // Process recently updated avatars
+        for (const avatar of avatars) {
+            const creatorInfo = avatar.author ?
+                `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${avatar.author.name}</p>` : '';
+
+            const additionalInfo = `
+                ${creatorInfo}
+                <div class="search-result-detail">
+                    <span class="material-symbols-outlined">person_outline</span>Avatar
+                </div>`;
+
+            let searchResult = createElement('div', {
+                className: 'search-output--node',
+                innerHTML: `
+                    <div class="thumbnail-container">
+                        <img src="img/ui/placeholder.png" data-hash="${avatar.imageHash}" class="hidden"/>
+                    </div>
+                    <div class="search-result-content">
+                        <p class="search-result-name">${avatar.name}</p>
+                        <p class="search-result-type">avatar</p>
+                        ${additionalInfo}
+                    </div>
+                `,
+                onClick: () => ShowDetailsWrapper(DetailsType.Avatar, avatar.id),
             });
-            
-            const propsPromise = new Promise((resolve) => {
-                const checkPropsData = () => {
-                    if (Object.keys(userContentModule.propsData).length > 0) {
-                        resolve();
-                    } else {
-                        setTimeout(checkPropsData, 100);
-                    }
-                };
-                checkPropsData();
-            });
-            
-            // Trigger refresh calls
-            const refreshPromises = Promise.all([
-                window.API.refreshGetActiveUserAvatars(),
-                window.API.refreshGetActiveUserWorlds(), 
-                window.API.refreshGetActiveUserProps()
-            ]);
-            
-            // Wait for both refresh calls to complete AND data to be populated
-            await Promise.all([
-                refreshPromises,
-                avatarsPromise,
-                propsPromise
-            ]);
-            
-            log('Data refresh completed and populated');
-            
-            // Set loading flags to prevent duplicate loading when navigating to My Content pages
-            const displayAvatars = document.querySelector('#display-avatars');
-            const displayWorlds = document.querySelector('#display-worlds');
-            const displayProps = document.querySelector('#display-props');
-            
-            if (displayAvatars) displayAvatars.setAttribute('loaded-avatars', '');
-            if (displayWorlds) displayWorlds.setAttribute('loaded-worlds', '');
-            if (displayProps) displayProps.setAttribute('loaded-props', '');
-            
-            log('Set loading flags for avatars, worlds, and props pages');
+
+            // Set background image - use cached image if available, otherwise placeholder
+            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
+            const cachedImage = getCachedImage(avatar.imageHash);
+            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
+            thumbnailContainer.style.backgroundSize = 'cover';
+            thumbnailContainer.dataset.hash = avatar.imageHash;
+
+            avatarResults.push(searchResult);
         }
 
-        // Filter avatars for 'avtr_recently' category
-        Object.values(userContentModule.avatarsData || {}).forEach(avatar => {
-            if (avatar.categories && avatar.categories.includes('avtr_recently')) {
-                log(`Found recently updated avatar: ${avatar.name} with categories: ${JSON.stringify(avatar.categories)}`);
-                
-                const creatorInfo = avatar.author ? 
-                    `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${avatar.author.name}</p>` : '';
+        log(`Fetched ${recentlyUpdatedWorlds.length} recently updated worlds from wrldrecentlyupdated category`);
 
-                const additionalInfo = `
-                    ${creatorInfo}
-                    <div class="search-result-detail">
-                        <span class="material-symbols-outlined">person_outline</span>Avatar
-                    </div>`;
-
-                let searchResult = createElement('div', {
-                    className: 'search-output--node',
-                    innerHTML: `
-                        <div class="thumbnail-container">
-                            <img src="img/ui/placeholder.png" data-hash="${avatar.imageHash}" class="hidden"/>
-                        </div>
-                        <div class="search-result-content">
-                            <p class="search-result-name">${avatar.name}</p>
-                            <p class="search-result-type">avatar</p>
-                            ${additionalInfo}
-                        </div>
-                    `,
-                    onClick: () => ShowDetailsWrapper(DetailsType.Avatar, avatar.id),
-                });
-
-                // Set background image - use cached image if available, otherwise placeholder
-                const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-                const cachedImage = getCachedImage(avatar.imageHash);
-                thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-                thumbnailContainer.style.backgroundSize = 'cover';
-                thumbnailContainer.dataset.hash = avatar.imageHash;
-
-                avatarResults.push(searchResult);
+        // Process recently updated worlds
+        for (const world of recentlyUpdatedWorlds) {
+            // Handle tags if available
+            let tagsList = '';
+            if (world.tags && world.tags.length > 0) {
+                const tagElements = world.tags.slice(0, 3).map(tag =>
+                    `<span class="world-tag">${tag}</span>`
+                ).join('');
+                tagsList = `<div class="world-tags">${tagElements}</div>`;
             }
-        });
 
-        // For worlds, we need to fetch from the 'wrldrecentlyupdated' system category directly
-        // since these are not included in the user's regular world collection
-        try {
-            log('Fetching recently updated worlds from wrldrecentlyupdated category...');
-            const recentlyUpdatedWorlds = await window.API.getWorldsByCategory('wrldrecentlyupdated', 0, 'Default', 'Ascending');
-            log(`Fetched ${recentlyUpdatedWorlds.length} recently updated worlds from wrldrecentlyupdated category`);
-            
-            // Process recently updated worlds
-            for (const world of recentlyUpdatedWorlds) {
-                // Handle tags if available
-                let tagsList = '';
-                if (world.tags && world.tags.length > 0) {
-                    const tagElements = world.tags.slice(0, 3).map(tag =>
-                        `<span class="world-tag">${tag}</span>`
-                    ).join('');
-                    tagsList = `<div class="world-tags">${tagElements}</div>`;
-                }
+            const creatorInfo = world.author ?
+                `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${world.author.name}</p>` : '';
 
-                const creatorInfo = world.author ? 
-                    `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${world.author.name}</p>` : '';
+            const additionalInfo = `
+                ${creatorInfo}
+                ${tagsList}
+                <div class="search-result-detail">
+                    <span class="material-symbols-outlined">travel_explore</span>Explore
+                </div>`;
 
-                const additionalInfo = `
-                    ${creatorInfo}
-                    ${tagsList}
-                    <div class="search-result-detail">
-                        <span class="material-symbols-outlined">travel_explore</span>Explore
-                    </div>`;
+            let searchResult = createElement('div', {
+                className: 'search-output--node',
+                innerHTML: `
+                    <div class="thumbnail-container">
+                        <img src="img/ui/placeholder.png" data-hash="${world.imageHash}" class="hidden"/>
+                    </div>
+                    <div class="search-result-content">
+                        <p class="search-result-name">${world.name}</p>
+                        <p class="search-result-type">world</p>
+                        ${additionalInfo}
+                    </div>
+                `,
+                onClick: () => ShowDetailsWrapper(DetailsType.World, world.id),
+            });
 
-                let searchResult = createElement('div', {
-                    className: 'search-output--node',
-                    innerHTML: `
-                        <div class="thumbnail-container">
-                            <img src="img/ui/placeholder.png" data-hash="${world.imageHash}" class="hidden"/>
-                        </div>
-                        <div class="search-result-content">
-                            <p class="search-result-name">${world.name}</p>
-                            <p class="search-result-type">world</p>
-                            ${additionalInfo}
-                        </div>
-                    `,
-                    onClick: () => ShowDetailsWrapper(DetailsType.World, world.id),
-                });
+            // Set background image - use cached image if available, otherwise placeholder
+            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
+            const cachedImage = getCachedImage(world.imageHash);
+            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
+            thumbnailContainer.style.backgroundSize = 'cover';
+            thumbnailContainer.dataset.hash = world.imageHash;
 
-                // Set placeholder background image
-                const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-                thumbnailContainer.style.backgroundImage = 'url(\'img/ui/placeholder.png\')';
-                thumbnailContainer.style.backgroundSize = 'cover';
-                thumbnailContainer.dataset.hash = world.imageHash;
-
-                worldsResults.push(searchResult);
-            }
-        } catch (error) {
-            log('Error fetching recently updated worlds:', error);
-            pushToast('Error fetching recently updated worlds', 'error');
+            worldsResults.push(searchResult);
         }
 
-        // Filter props for 'prop_recently' category
-        Object.values(userContentModule.propsData || {}).forEach(prop => {
-            if (prop.categories && prop.categories.includes('prop_recently')) {
-                log(`Found recently updated prop: ${prop.name} with categories: ${JSON.stringify(prop.categories)}`);
-                
-                const creatorInfo = prop.author ? 
-                    `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${prop.author.name}</p>` : '';
+        // Process recently updated props
+        for (const prop of props) {
+            const creatorInfo = prop.author ?
+                `<p class="creator-info"><span class="material-symbols-outlined">person</span>By: ${prop.author.name}</p>` : '';
 
-                const additionalInfo = `
-                    ${creatorInfo}
-                    <div class="search-result-detail">
-                        <span class="material-symbols-outlined">category</span>Prop
-                    </div>`;
+            const additionalInfo = `
+                ${creatorInfo}
+                <div class="search-result-detail">
+                    <span class="material-symbols-outlined">category</span>Prop
+                </div>`;
 
-                let searchResult = createElement('div', {
-                    className: 'search-output--node',
-                    innerHTML: `
-                        <div class="thumbnail-container">
-                            <img src="img/ui/placeholder.png" data-hash="${prop.imageHash}" class="hidden"/>
-                        </div>
-                        <div class="search-result-content">
-                            <p class="search-result-name">${prop.name}</p>
-                            <p class="search-result-type">prop</p>
-                            ${additionalInfo}
-                        </div>
-                    `,
-                    onClick: () => ShowDetailsWrapper(DetailsType.Prop, prop.id),
-                });
+            let searchResult = createElement('div', {
+                className: 'search-output--node',
+                innerHTML: `
+                    <div class="thumbnail-container">
+                        <img src="img/ui/placeholder.png" data-hash="${prop.imageHash}" class="hidden"/>
+                    </div>
+                    <div class="search-result-content">
+                        <p class="search-result-name">${prop.name}</p>
+                        <p class="search-result-type">prop</p>
+                        ${additionalInfo}
+                    </div>
+                `,
+                onClick: () => ShowDetailsWrapper(DetailsType.Prop, prop.id),
+            });
 
-                // Set background image - use cached image if available, otherwise placeholder
-                const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-                const cachedImage = getCachedImage(prop.imageHash);
-                thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-                thumbnailContainer.style.backgroundSize = 'cover';
-                thumbnailContainer.dataset.hash = prop.imageHash;
+            // Set background image - use cached image if available, otherwise placeholder
+            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
+            const cachedImage = getCachedImage(prop.imageHash);
+            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
+            thumbnailContainer.style.backgroundSize = 'cover';
+            thumbnailContainer.dataset.hash = prop.imageHash;
 
-                propsResults.push(searchResult);
-            }
-        });
+            propsResults.push(searchResult);
+        }
 
         log(`Recently updated discovery results: Avatars: ${avatarResults.length}, Worlds: ${worldsResults.length}, Props: ${propsResults.length}`);
 

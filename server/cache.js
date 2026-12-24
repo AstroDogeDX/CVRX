@@ -88,7 +88,9 @@ exports.ResetProcessQueue = () => {
 };
 exports.StartProcessQueue = () => {
     processing = true;
-    ProcessQueue().then().catch((err) => log.error('[Initialized] ProcessQueue...', err));
+    for (let i = 0; i < MaxConcurrentFetches; i++) {
+        ProcessQueue().then().catch((err) => log.error('[Initialized] ProcessQueue...', err));
+    }
 };
 
 exports.QueueFetchImage = (urlObj) => {
@@ -115,24 +117,36 @@ function NotifyImageReady(urlObj) {
     });
 }
 
-let isProcessing = false;
-async function ProcessQueue(recurring = false) {
+const MaxConcurrentFetches = 6;
+const fetchingHashes = new Set();
+let activeFetches = 0;
+async function ProcessQueue() {
 
-    if (isProcessing && !recurring) {
+    if (activeFetches >= MaxConcurrentFetches || queue.length === 0) {
         return;
     }
 
-    // Process Queue if there is stuff in the queue
-    if (queue.length > 0) {
-        isProcessing = true;
-        const urlObj = queue.shift();
-        await FetchImage(urlObj);
-        await ProcessQueue(true);
-        if (queue.length === 0) {
-            QueueCacheClean();
-            isProcessing = false;
+    activeFetches++;
+    try {
+        // Process Queue if there is stuff in the queue
+        while (queue.length > 0) {
+            const urlObj = queue.shift();
+            if (fetchingHashes.has(urlObj.hash)) continue;
+
+            fetchingHashes.add(urlObj.hash);
+            try {
+                await FetchImage(urlObj);
+            }
+            finally {
+                fetchingHashes.delete(urlObj.hash);
+            }
         }
     }
+    finally {
+        activeFetches--;
+    }
+
+    if (activeFetches === 0) QueueCacheClean();
 }
 
 

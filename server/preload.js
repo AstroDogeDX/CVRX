@@ -36,6 +36,8 @@ contextBridge.exposeInMainWorld('API', {
     onGetActiveUserWorlds: (callback) => ipcRenderer.on('active-user-worlds-load', callback),
     refreshGetActiveUserWorlds: () => ipcRenderer.send('active-user-worlds-refresh'),
 
+    onActiveUserContentFailed: (callback) => ipcRenderer.on('active-user-content-failed', callback),
+
 
     onFriendsRefresh: (callback) => ipcRenderer.on('friends-refresh', callback),
 
@@ -60,7 +62,8 @@ contextBridge.exposeInMainWorld('API', {
     joinInstance: (instanceId) => ipcRenderer.invoke('join-instance', instanceId),
     getAvatarById: (avatarId) => ipcRenderer.invoke('get-avatar-by-id', avatarId),
     getPropById: (propId) => ipcRenderer.invoke('get-prop-by-id', propId),
-    getProps: () => ipcRenderer.invoke('get-props'),
+    getAvatarsByCategory: (categoryId) => ipcRenderer.invoke('get-avatars-by-category', categoryId),
+    getPropsByCategory: (categoryId) => ipcRenderer.invoke('get-props-by-category', categoryId),
 
     // Avatar
     setCurrentAvatar: (avatarId) => ipcRenderer.invoke('set-current-avatar', avatarId),
@@ -99,14 +102,11 @@ contextBridge.exposeInMainWorld('API', {
 
     onFriendRequests: (callback) => ipcRenderer.on('friend-requests', callback),
 
-    onWorldsByCategoryRefresh: (callback) => ipcRenderer.on('worlds-category-requests', callback),
-
     refreshUserStats: () => ipcRenderer.send('refresh-user-stats'),
     refreshInstances: (fromButton) => ipcRenderer.invoke('refresh-instances', fromButton),
     onUserStats: (callback) => ipcRenderer.on('user-stats', callback),
 
     refreshFriendRequests: () => ipcRenderer.send('refresh-friend-requests'),
-    // refreshWorldsCategory: (worldCategoryId) => ipcRenderer.send('refresh-worlds-category', worldCategoryId),
 
     // Recent Activity Updates
     onRecentActivityUpdate: (callback) => ipcRenderer.on('recent-activity-update', callback),
