@@ -2449,8 +2449,9 @@ function finalizeInviteSection(sectionKey) {
     section.querySelector('.notification-section-count').textContent = `(${count})`;
 }
 
-// Janky invite listener
+let inviteRefreshId = 0;
 window.API.onInvites(async (_event, invites) => {
+    const refreshId = ++inviteRefreshId;
     log('Invites Received!');
 
     // Re-render only this section's contents; other sections stay put.
@@ -2464,6 +2465,18 @@ window.API.onInvites(async (_event, invites) => {
     
     if (filteredInvites.length < invites.length) {
         log(`Filtered out ${invites.length - filteredInvites.length} dismissed invites`);
+    }
+
+    // All invites in this refresh share the same join controls.
+    let isChilloutVRRunning = false;
+    if (filteredInvites.length) {
+        try {
+            isChilloutVRRunning = await window.API.isChilloutVRRunning();
+        } catch (error) {
+            log('Failed to check ChilloutVR status for invite notification:', error);
+        }
+        // A newer invite list may have arrived during the process check.
+        if (refreshId !== inviteRefreshId) return;
     }
 
     // Create the invite notification elements
@@ -2485,14 +2498,6 @@ window.API.onInvites(async (_event, invites) => {
         const joinSplitButton = createElement('div', {
             className: 'notification-split-button',
         });
-
-        // Check if ChilloutVR is running to determine button layout
-        let isChilloutVRRunning = false;
-        try {
-            isChilloutVRRunning = await windowAPI.isChilloutVRRunning();
-        } catch (error) {
-            log('Failed to check ChilloutVR status for invite notification:', error);
-        }
 
         if (isChilloutVRRunning) {
             // Show single "Join In-Game" button when CVR is running
