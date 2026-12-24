@@ -960,21 +960,6 @@ export async function handleGroupsRefresh(groups) {
 
     groupsWrapper.replaceChildren(docFragment);
 
-    // Resolve actual roles for joined groups in the background
-    for (const { groupId, node } of roleUpdateQueue) {
-        try {
-            const role = await findMyRole(groupId, currentUserId);
-            if (role) {
-                const roleDetail = node.querySelector('.card-role-detail');
-                if (roleDetail) {
-                    roleDetail.innerHTML = `<span class="material-symbols-outlined">${getRoleIcon(role)}</span>${role}`;
-                }
-            }
-        } catch (_err) {
-            log(`Failed to resolve role for group ${groupId}`);
-        }
-    }
-
     log(`Created ${allGroups.length} group cards in DOM`);
 
     const loadingElement = document.querySelector('.groups-loading');
@@ -994,6 +979,21 @@ export async function handleGroupsRefresh(groups) {
     }
 
     applyTooltips();
+
+    // Resolve actual roles for joined groups in the background
+    for (const { groupId, node } of roleUpdateQueue) {
+        try {
+            const role = await findMyRole(groupId, currentUserId);
+            if (role) {
+                const roleDetail = node.querySelector('.card-role-detail');
+                if (roleDetail) {
+                    roleDetail.innerHTML = `<span class="material-symbols-outlined">${getRoleIcon(role)}</span>${role}`;
+                }
+            }
+        } catch (_err) {
+            log(`Failed to resolve role for group ${groupId}`);
+        }
+    }
 }
 
 export async function loadGroups() {
