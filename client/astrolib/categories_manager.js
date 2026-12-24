@@ -1,3 +1,4 @@
+import { apiTextHtml, escapeHtml } from './html.js';
 // =======
 // CATEGORIES MANAGER MODULE
 // =======
@@ -85,7 +86,7 @@ function createCategoryItem(category, index) {
             <span class="material-symbols-outlined">drag_indicator</span>
         </div>
         <div class="category-content">
-            <span class="category-name">${category.name}</span>
+            <span class="category-name">${apiTextHtml(category.name)}</span>
         </div>
         <div class="category-actions">
             <button class="category-delete-btn" data-tooltip="Delete Category">
@@ -407,7 +408,7 @@ function showDeleteCategoryDialog(categoryId, categoryName) {
     const modalContent = document.createElement('div');
     modalContent.className = 'prompt-text';
     modalContent.innerHTML = `
-        <p>Are you sure you want to delete the category <strong>"${categoryName}"</strong>?</p>
+        <p>Are you sure you want to delete the category <strong>"${escapeHtml(categoryName)}"</strong>?</p>
         <p><small>This action cannot be undone. Items in this category will not be deleted, but they will no longer be organized in this category.</small></p>
     `;
     

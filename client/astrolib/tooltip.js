@@ -74,6 +74,14 @@ const moveTooltip = (e) => {
     tooltip.style.top = `${newTop}px`;
 };
 
+// Markup is opt-in for app-generated templates. Data attributes carry plain text.
+const richTooltips = new WeakMap();
+
+export function setRichTooltip(element, html) {
+    element.dataset.tooltip = 'rich';
+    richTooltips.set(element, html);
+}
+
 const showTooltip = (e) => {
     // Clear any pending hide timeout to prevent content from being cleared if shown again quickly
     if (hideTooltipTimeout) {
@@ -81,7 +89,9 @@ const showTooltip = (e) => {
         hideTooltipTimeout = null;
     }
 
-    tooltip.innerHTML = e.target.dataset.tooltip;
+    const html = richTooltips.get(e.currentTarget);
+    if (html !== undefined) tooltip.innerHTML = html;
+    else tooltip.textContent = e.currentTarget.dataset.tooltip;
     tooltip.style.opacity = '1';
     tooltip.style.visibility = 'visible';
     tooltip.style.transform = 'translateY(0) scale(1)';

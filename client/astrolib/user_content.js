@@ -1,3 +1,4 @@
+import { apiTextHtml, decodeHtmlEntities, escapeHtml } from './html.js';
 // ===================
 // USER CONTENT MODULE
 // ===================
@@ -6,7 +7,7 @@ import { pushToast } from './toasty_notifications.js';
 import { applyTooltips } from './tooltip.js';
 import { createElement } from '../frontend.js';
 import { showFavouritesModal } from './favourites_modal.js';
-import { applyAutoFitFont, decodeHtmlEntities } from './details_constructor.js';
+import { applyAutoFitFont } from './details_constructor.js';
 
 // Material Symbol that best represents each instance privacy / status label.
 // Falls back to a generic help icon for anything not in the table.
@@ -200,7 +201,7 @@ function updateFriendFilterButtons() {
 
         const categoryButton = createElement('button', {
             className: 'filter-button',
-            innerHTML: `<span class="material-symbols-outlined">label</span>${category.name}`,
+            innerHTML: `<span class="material-symbols-outlined">label</span>${apiTextHtml(category.name)}`,
             onClick: () => handleFriendFilterClick(category.id, categoryButton)
         });
         categoryButton.dataset.filter = category.id;
@@ -240,13 +241,8 @@ function applyFriendFilter(filterType) {
         } else if (filterType === 'online') {
             matchesButtonFilter = isOnline;
         } else {
-            // For category filters, we need to check the friend's categories
-            // We need to get the friend data to check their categories
-            const friendNameElement = card.querySelector('.friend-name');
-            const friendName = friendNameElement.textContent;
-            
-            // Find the friend in our friends data by name
-            const friendData = Object.values(friendsData || {}).find(friend => friend.name === friendName);
+            // The visible name may be decoded or shared by several users.
+            const friendData = friendsData[card.dataset.friendId];
             
             if (friendData && friendData.categories && Array.isArray(friendData.categories)) {
                 matchesButtonFilter = friendData.categories.includes(filterType);
@@ -363,10 +359,10 @@ export function handleFriendsRefresh(friends, isRefresh) {
             let onlineFriendNode = createElement('div', {
                 className: 'friends-sidebar--online-friend-node',
                 innerHTML:
-                    `<img class="online-friend-node--image" src="${friendImgSrc}" data-hash="${friend.imageHash}"/>
-                    <p class="online-friend-node--name">${friend.name}</p>
+                    `<img class="online-friend-node--image" src="${escapeHtml(friendImgSrc)}" data-hash="${escapeHtml(friend.imageHash)}"/>
+                    <p class="online-friend-node--name">${apiTextHtml(friend.name)}</p>
                     <p class="online-friend-node--status ${onlineFriendInPrivateClass}">${instanceTypeStr}</p>
-                    <p class="online-friend-node--world" data-tooltip="${name}">${name}</p>`,
+                    <p class="online-friend-node--world" data-tooltip="${apiTextHtml(name)}">${apiTextHtml(name)}</p>`,
                 onClick: () => ShowDetailsWrapper(DetailsType.User, friend.id),
             });
 
@@ -418,7 +414,7 @@ export function handleFriendsRefresh(friends, isRefresh) {
         if (friend.featuredBadge && friend.featuredBadge.name && friend.featuredBadge.name !== 'No badge featured') {
             badgeIndicator = `<div class="badge-indicator">
                 <span class="material-symbols-outlined">workspace_premium</span>
-                ${friend.featuredBadge.name}
+                ${apiTextHtml(friend.featuredBadge.name)}
             </div>`;
         }
 
@@ -436,7 +432,7 @@ export function handleFriendsRefresh(friends, isRefresh) {
         const worldRowHtml = showWorldRow
             ? `<div class="friend-status-row friend-status-world-row">
                    <span class="material-symbols-outlined">pin_drop</span>
-                   <span>${name}</span>
+                   <span>${apiTextHtml(name)}</span>
                </div>`
             : '';
         const statusDetailsHtml = (typeRowHtml || worldRowHtml)
@@ -452,7 +448,7 @@ export function handleFriendsRefresh(friends, isRefresh) {
             innerHTML: `
                 ${badgeIndicator}
                 <div class="thumbnail-container">
-                    <img src="${friendImgSrc}" data-hash="${friend.imageHash}" class="hidden"/>
+                    <img src="${escapeHtml(friendImgSrc)}" data-hash="${escapeHtml(friend.imageHash)}" class="hidden"/>
                     ${statusIndicator}
                     <div class="card-quick-actions">
                         <button type="button" class="card-quick-action notification-toggle" data-tooltip="Notifications off">
@@ -464,12 +460,14 @@ export function handleFriendsRefresh(friends, isRefresh) {
                     </div>
                 </div>
                 <div class="friend-content">
-                    <p class="friend-name">${friend.name}</p>
+                    <p class="friend-name">${apiTextHtml(friend.name)}</p>
                     ${statusDetailsHtml}
                 </div>
             `,
             onClick: () => ShowDetailsWrapper(DetailsType.User, friend.id),
         });
+
+        friendCard.dataset.friendId = friend.id;
 
         // Set placeholder background image and data-hash directly on the container
         const thumbnailContainer = friendCard.querySelector('.thumbnail-container');
@@ -669,7 +667,7 @@ function updateAvatarFilterButtons() {
         if (category.id.startsWith('avatars_')) {
             const categoryButton = createElement('button', {
                 className: 'filter-button',
-                innerHTML: `<span class="material-symbols-outlined">label</span>${category.name}`,
+                innerHTML: `<span class="material-symbols-outlined">label</span>${apiTextHtml(category.name)}`,
                 onClick: () => handleAvatarFilterClick(category.id, categoryButton)
             });
             categoryButton.dataset.filter = category.id;
@@ -770,7 +768,7 @@ export function handleAvatarsRefresh(ourAvatars) {
             className: 'avatars-wrapper--avatars-node card-node',
             innerHTML: `
                 <div class="thumbnail-container">
-                    <img src="${imgSrc}" data-hash="${ourAvatar.imageHash}" class="hidden"/>
+                    <img src="${escapeHtml(imgSrc)}" data-hash="${escapeHtml(ourAvatar.imageHash)}" class="hidden"/>
                     <div class="card-quick-actions">
                         <button type="button" class="card-quick-action favourite-toggle${avatarFavouritedClass}" data-tooltip="Manage favourite categories">
                             <span class="material-symbols-outlined">favorite</span>
@@ -778,7 +776,7 @@ export function handleAvatarsRefresh(ourAvatars) {
                     </div>
                 </div>
                 <div class="card-content">
-                    <p class="card-name">${ourAvatar.name}</p>
+                    <p class="card-name">${apiTextHtml(ourAvatar.name)}</p>
                     <div class="card-detail">
                         <span class="material-symbols-outlined">emoji_people</span>Avatar
                     </div>
@@ -979,7 +977,7 @@ function updateWorldFilterButtons() {
         if (category.id.startsWith('worlds_')) {
             const categoryButton = createElement('button', {
                 className: 'filter-button',
-                innerHTML: `<span class="material-symbols-outlined">label</span>${category.name}`,
+                innerHTML: `<span class="material-symbols-outlined">label</span>${apiTextHtml(category.name)}`,
                 onClick: () => handleWorldFilterClick(category.id, categoryButton)
             });
             categoryButton.dataset.filter = category.id;
@@ -1077,7 +1075,7 @@ export function handleWorldsRefresh(ourWorlds) {
         // Player count indicator for worlds
         const playerCount = ourWorld.playerCount?
             `<div class="player-count-indicator">
-                <span class="material-symbols-outlined">group</span>${ourWorld.playerCount}
+                <span class="material-symbols-outlined">group</span>${escapeHtml(ourWorld.playerCount)}
             </div>` : '';
 
         // Create card similar to search and friends layout
@@ -1088,7 +1086,7 @@ export function handleWorldsRefresh(ourWorlds) {
             innerHTML: `
                 ${playerCount}
                 <div class="thumbnail-container">
-                    <img src="${imgSrc}" data-hash="${ourWorld.imageHash}" class="hidden"/>
+                    <img src="${escapeHtml(imgSrc)}" data-hash="${escapeHtml(ourWorld.imageHash)}" class="hidden"/>
                     <div class="card-quick-actions">
                         <button type="button" class="card-quick-action favourite-toggle${worldFavouritedClass}" data-tooltip="Manage favourite categories">
                             <span class="material-symbols-outlined">favorite</span>
@@ -1096,7 +1094,7 @@ export function handleWorldsRefresh(ourWorlds) {
                     </div>
                 </div>
                 <div class="card-content">
-                    <p class="card-name">${ourWorld.name}</p>
+                    <p class="card-name">${apiTextHtml(ourWorld.name)}</p>
                     <div class="card-detail">
                         <span class="material-symbols-outlined">language</span>World
                     </div>
@@ -1286,7 +1284,7 @@ function updatePropFilterButtons() {
         if (category.id.startsWith('props_')) {
             const categoryButton = createElement('button', {
                 className: 'filter-button',
-                innerHTML: `<span class="material-symbols-outlined">label</span>${category.name}`,
+                innerHTML: `<span class="material-symbols-outlined">label</span>${apiTextHtml(category.name)}`,
                 onClick: () => handlePropFilterClick(category.id, categoryButton)
             });
             categoryButton.dataset.filter = category.id;
@@ -1381,7 +1379,7 @@ export function handlePropsRefresh(ourProps) {
             className: 'props-wrapper--props-node card-node',
             innerHTML: `
                 <div class="thumbnail-container">
-                    <img src="${imgSrc}" data-hash="${ourProp.imageHash}" class="hidden"/>
+                    <img src="${escapeHtml(imgSrc)}" data-hash="${escapeHtml(ourProp.imageHash)}" class="hidden"/>
                     <div class="card-quick-actions">
                         <button type="button" class="card-quick-action favourite-toggle${propFavouritedClass}" data-tooltip="Manage favourite categories">
                             <span class="material-symbols-outlined">favorite</span>
@@ -1389,7 +1387,7 @@ export function handlePropsRefresh(ourProps) {
                     </div>
                 </div>
                 <div class="card-content">
-                    <p class="card-name">${ourProp.name}</p>
+                    <p class="card-name">${apiTextHtml(ourProp.name)}</p>
                     <div class="card-detail">
                         <span class="material-symbols-outlined">view_in_ar</span>Prop
                     </div>

@@ -1,3 +1,4 @@
+import { decodeHtmlEntities } from '../astrolib/html.js';
 // Notification window JavaScript
 
 // Safe logging function that respects the user's preference for built-in logging
@@ -45,14 +46,6 @@ function initializeElements() {
     elements.img = document.getElementById('notification-img');
     elements.progress = document.getElementById('notification-progress');
     elements.progressBar = document.getElementById('notification-progress-bar');
-}
-
-// Safe HTML entity decoder
-function decodeHtmlEntities(text) {
-    if (!text) return '';
-    const textarea = document.createElement('textarea');
-    textarea.innerHTML = text;
-    return textarea.value;
 }
 
 // Safe HTML content setter

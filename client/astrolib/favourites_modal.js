@@ -4,7 +4,7 @@
 
 import { pushToast } from './toasty_notifications.js';
 import { applyTooltips } from './tooltip.js';
-import { decodeHtmlEntities } from './details_constructor.js';
+import { decodeHtmlEntities } from './html.js';
 import { openPrompt, closePrompt } from '../frontend.js';
 
 // Logging function to prevent memory leaking when bundled
@@ -125,7 +125,7 @@ export async function showFavouritesModal(entityType, entityId, entityName, curr
         // Modal title
         const modalTitle = createElement('div', { 
             className: 'prompt-title', 
-            textContent: `Add ${entityName} to Favourites` 
+            textContent: `Add ${decodeHtmlEntities(entityName)} to Favourites`
         });
         
         // Modal content

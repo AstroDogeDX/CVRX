@@ -1,11 +1,5 @@
+import { decodeHtmlEntities } from './html.js';
 const overlay = document.querySelector('.toast-notification');
-
-// Safe HTML entity decoder that prevents XSS
-function decodeHtmlEntities(text) {
-    const textarea = document.createElement('textarea');
-    textarea.innerHTML = text;
-    return textarea.value;
-}
 
 function pushToast(text, type = 'none', duration = 3000) {
     // Create toast container

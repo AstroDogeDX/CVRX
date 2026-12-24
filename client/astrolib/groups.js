@@ -1,3 +1,4 @@
+import { apiTextHtml, decodeHtmlEntities, escapeHtml } from './html.js';
 // ===============
 // GROUPS MODULE
 // ===============
@@ -34,14 +35,6 @@ export function initializeGroupsModule(dependencies) {
 
 export function setCurrentUserId(userId) {
     currentUserId = userId;
-}
-
-// Helper: decode HTML entities from API responses
-function decodeHtmlEntities(text) {
-    if (!text) return text;
-    const textarea = document.createElement('textarea');
-    textarea.innerHTML = text;
-    return textarea.value;
 }
 
 // Helper: get role icon name
@@ -314,7 +307,7 @@ export async function showGroupDetails(groupId) {
 
         if (group.owner) {
             const ownerRow = createElement('div', { className: 'group-sidebar-row' });
-            ownerRow.dataset.tooltip = `Owner: ${group.owner.name}`;
+            ownerRow.dataset.tooltip = `Owner: ${decodeHtmlEntities(group.owner.name)}`;
             const ownerImg = createElement('img', {
                 className: 'group-sidebar-row-image',
                 src: getCachedImage(group.owner.imageHash),
@@ -334,22 +327,22 @@ export async function showGroupDetails(groupId) {
         }
 
         const memberRow = createElement('div', { className: 'group-sidebar-row' });
-        memberRow.innerHTML = `<span class="material-symbols-outlined">group</span><span>${group.memberCount || 0} Members</span>`;
+        memberRow.innerHTML = `<span class="material-symbols-outlined">group</span><span>${escapeHtml(group.memberCount || 0)} Members</span>`;
         infoRows.appendChild(memberRow);
 
         if (group.tag) {
             const tagRow = createElement('div', { className: 'group-sidebar-row' });
-            tagRow.innerHTML = `<span class="material-symbols-outlined">sell</span><span>[${group.tag}]</span>`;
+            tagRow.innerHTML = `<span class="material-symbols-outlined">sell</span><span>[${apiTextHtml(group.tag)}]</span>`;
             infoRows.appendChild(tagRow);
         }
 
         const joinRow = createElement('div', { className: 'group-sidebar-row' });
-        joinRow.innerHTML = `<span class="material-symbols-outlined">lock</span><span>Join: ${group.settingPrivacyJoin || 'Unknown'}</span>`;
+        joinRow.innerHTML = `<span class="material-symbols-outlined">lock</span><span>Join: ${apiTextHtml(group.settingPrivacyJoin || 'Unknown')}</span>`;
         infoRows.appendChild(joinRow);
 
         if (myStatus) {
             const roleRow = createElement('div', { className: 'group-sidebar-row' });
-            roleRow.innerHTML = `<span class="material-symbols-outlined">${getRoleIcon(myStatus)}</span><span>Your Role: ${myStatus}</span>`;
+            roleRow.innerHTML = `<span class="material-symbols-outlined">${getRoleIcon(myStatus)}</span><span>Your Role: ${apiTextHtml(myStatus)}</span>`;
             infoRows.appendChild(roleRow);
         }
 
@@ -641,7 +634,7 @@ function showInvitePicker(parentPane, groupId) {
                 className: 'group-invite-send-btn',
                 innerHTML: '<span class="material-symbols-outlined">send</span>',
             });
-            invBtn.dataset.tooltip = `Invite ${friend.name}`;
+            invBtn.dataset.tooltip = `Invite ${decodeHtmlEntities(friend.name)}`;
             invBtn.addEventListener('click', async () => {
                 try {
                     await window.API.inviteUserToGroup(groupId, friend.id);
@@ -927,12 +920,12 @@ export async function handleGroupsRefresh(groups) {
             className: 'groups-wrapper--groups-node card-node',
             innerHTML: `
                 <div class="thumbnail-container">
-                    <img src="${imgSrc}" data-hash="${group.imageHash}" class="hidden"/>
+                    <img src="${escapeHtml(imgSrc)}" data-hash="${escapeHtml(group.imageHash)}" class="hidden"/>
                 </div>
                 <div class="card-content">
-                    <p class="card-name">${group.name}</p>
+                    <p class="card-name">${apiTextHtml(group.name)}</p>
                     <div class="card-detail">
-                        <span class="material-symbols-outlined">group</span>${group.memberCount || 0} members
+                        <span class="material-symbols-outlined">group</span>${escapeHtml(group.memberCount || 0)} members
                     </div>
                     <div class="card-detail card-role-detail">
                         <span class="material-symbols-outlined">${group._ownership === 'owned' ? 'shield' : 'login'}</span>${group._ownership === 'owned' ? 'Owner' : 'Joined'}
@@ -987,7 +980,7 @@ export async function handleGroupsRefresh(groups) {
             if (role) {
                 const roleDetail = node.querySelector('.card-role-detail');
                 if (roleDetail) {
-                    roleDetail.innerHTML = `<span class="material-symbols-outlined">${getRoleIcon(role)}</span>${role}`;
+                    roleDetail.innerHTML = `<span class="material-symbols-outlined">${getRoleIcon(role)}</span>${apiTextHtml(role)}`;
                 }
             }
         } catch (_err) {

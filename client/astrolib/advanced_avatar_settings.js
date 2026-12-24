@@ -1,3 +1,4 @@
+import { escapeHtml } from './html.js';
 // =======
 // ADVANCED AVATAR SETTINGS MODULE
 // =======
@@ -215,11 +216,11 @@ function showTransferParametersModal(sourceProfileIndex, selectedParameterIndice
     modal.innerHTML = `
         <div class="prompt-title">Transfer Parameters</div>
         <div class="prompt-text">
-            <p>Select profiles to transfer <strong>${selectedParams.length} parameter${selectedParams.length === 1 ? '' : 's'}</strong> from "${sourceProfile.profileName}" to:</p>
+            <p>Select profiles to transfer <strong>${selectedParams.length} parameter${selectedParams.length === 1 ? '' : 's'}</strong> from "${escapeHtml(sourceProfile.profileName)}" to:</p>
             <div class="transfer-parameters-info">
                 <strong>Parameters to transfer:</strong>
                 <ul class="transfer-parameters-list">
-                    ${selectedParams.map(param => `<li>"${param.name}" (${param.value})</li>`).join('')}
+                    ${selectedParams.map(param => `<li>"${escapeHtml(param.name)}" (${escapeHtml(param.value)})</li>`).join('')}
                 </ul>
             </div>
             <div class="transfer-profiles-container">
@@ -229,7 +230,7 @@ function showTransferParametersModal(sourceProfileIndex, selectedParameterIndice
                         <div class="transfer-profile-item">
                             <input type="checkbox" class="transfer-profile-checkbox" value="${originalIndex}" id="transfer-profile-${originalIndex}" />
                             <label for="transfer-profile-${originalIndex}" class="transfer-profile-label">
-                                <div class="transfer-profile-name">${profile.profileName}</div>
+                                <div class="transfer-profile-name">${escapeHtml(profile.profileName)}</div>
                                 <div class="transfer-profile-count">${profile.values.length} existing parameters</div>
                             </label>
                         </div>
@@ -323,7 +324,7 @@ function deleteProfile(index) {
     confirmPrompt.innerHTML = `
         <div class="prompt-title">Delete Profile</div>
         <div class="prompt-text">
-            Are you sure you want to delete the profile "${profile.profileName}"?
+            Are you sure you want to delete the profile "${escapeHtml(profile.profileName)}"?
             ${isDefault ? '<br><br><strong>This is the default profile.</strong>' : ''}
             <br><br>This action cannot be undone.
         </div>
@@ -570,7 +571,7 @@ function deleteSelectedParameters(profileIndex) {
         <div class="prompt-title">Delete Parameters</div>
         <div class="prompt-text">
             Are you sure you want to delete ${indicesToDelete.length} ${paramCountText}?
-            <br><br><strong>Parameters to delete:</strong><br>${paramListText}
+            <br><br><strong>Parameters to delete:</strong><br>${escapeHtml(paramListText)}
             <br><br>This action cannot be undone.
         </div>
         <div class="prompt-buttons">
@@ -706,7 +707,7 @@ function renderProfiles() {
             </div>
             <div class="aas-profile-content">
                 <div class="aas-profile-name">
-                    <span class="aas-profile-name-text">${profile.profileName}</span>
+                    <span class="aas-profile-name-text">${escapeHtml(profile.profileName)}</span>
                     ${isDefault ? '<span class="aas-default-indicator">DEFAULT</span>' : ''}
                 </div>
                 <div class="aas-profile-param-count">${profile.values.length} parameters</div>
@@ -859,7 +860,7 @@ function renderParameters(profileIndex) {
     parametersList.innerHTML = `
         <div class="aas-parameters-header">
             <div class="aas-parameters-title">
-                <h4>Parameters for "${profile.profileName}"</h4>
+                <h4>Parameters for "${escapeHtml(profile.profileName)}"</h4>
                 ${profile.values.length > 0 ? `
                     <div class="aas-batch-controls">
                         ${selectionMode ? `
@@ -971,14 +972,14 @@ function renderParameters(profileIndex) {
                 </div>
             ` : ''}
             <div class="aas-parameter-content">
-                <label class="aas-parameter-name">${param.name}</label>
+                <label class="aas-parameter-name">${escapeHtml(param.name)}</label>
                 <div class="aas-parameter-controls">
                     <input type="range" 
                            class="aas-parameter-slider" 
                            min="0" 
                            max="10" 
                            step="0.1" 
-                           value="${param.value}"
+                           value="${escapeHtml(param.value)}"
                            data-profile-index="${profileIndex}"
                            data-param-index="${paramIndex}" />
                     <input type="number" 
@@ -986,7 +987,7 @@ function renderParameters(profileIndex) {
                            min="0" 
                            max="10" 
                            step="0.1" 
-                           value="${param.value}"
+                           value="${escapeHtml(param.value)}"
                            data-profile-index="${profileIndex}"
                            data-param-index="${paramIndex}" />
                 </div>
@@ -1045,7 +1046,7 @@ function renderParameters(profileIndex) {
                 confirmPrompt.innerHTML = `
                     <div class="prompt-title">Delete Parameter</div>
                     <div class="prompt-text">
-                        Are you sure you want to delete parameter "${param.name}"?<br><br>This action cannot be undone.
+                        Are you sure you want to delete parameter "${escapeHtml(param.name)}"?<br><br>This action cannot be undone.
                     </div>
                     <div class="prompt-buttons">
                         <button class="prompt-btn-destructive" data-action="delete">Delete</button>
@@ -1417,7 +1418,7 @@ export async function loadAdvancedAvatarSettings(avatarId) {
                     <span class="material-symbols-outlined">error</span>
                 </div>
                 <h3>Error Loading Settings</h3>
-                <p>Failed to load advanced avatar settings: ${error.message}</p>
+                <p>Failed to load advanced avatar settings: ${escapeHtml(error.message)}</p>
             </div>
         `;
     }

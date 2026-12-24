@@ -1,3 +1,4 @@
+import { apiTextHtml, decodeHtmlEntities, escapeHtml } from './html.js';
 // =======
 // SHARES MODULE
 // =======
@@ -19,14 +20,6 @@ const log = (msg) => {
 // ===========
 // HELPER FUNCTIONS
 // ===========
-
-// Helper function to decode HTML entities
-function decodeHtmlEntities(text) {
-    if (!text) return text;
-    const textarea = document.createElement('textarea');
-    textarea.innerHTML = text;
-    return textarea.value;
-}
 
 // Helper function to determine content type from container class
 function getContentTypeFromContainer(container) {
@@ -115,7 +108,7 @@ function createShareCard(user, onRemove, createElement) {
         className: 'share-card card-node',
         innerHTML: `
             <div class="thumbnail-container">
-                <img src="img/ui/placeholder.png" data-hash="${imageHash}" class="hidden"/>
+                <img src="img/ui/placeholder.png" data-hash="${escapeHtml(imageHash)}" class="hidden"/>
                 <div class="share-card-overlay">
                     <div class="share-remove-text">
                         <span class="material-symbols-outlined">person_remove</span>
@@ -124,7 +117,7 @@ function createShareCard(user, onRemove, createElement) {
                 </div>
             </div>
             <div class="card-content">
-                <p class="card-name">${user.name || 'Unknown User'}</p>
+                <p class="card-name">${apiTextHtml(user.name || 'Unknown User')}</p>
                 <div class="card-detail">
                     <span class="material-symbols-outlined">share</span>Shared
                 </div>
@@ -174,7 +167,7 @@ function showRemoveShareConfirmation(user, onConfirm, createElement) {
     const confirmTitle = createElement('div', { className: 'prompt-title', textContent: 'Remove Share' });
     const confirmText = createElement('div', {
         className: 'prompt-text',
-        textContent: `Are you sure you want to remove the share with ${user.name}? They will no longer have access to this content.`,
+        textContent: `Are you sure you want to remove the share with ${decodeHtmlEntities(user.name)}? They will no longer have access to this content.`,
     });
     const confirmButtons = createElement('div', { className: 'prompt-buttons' });
 
@@ -351,10 +344,10 @@ function displaySearchResults(userResults, resultsContainer, resultsStatus, onAd
             className: 'shares-search-result-card',
             innerHTML: `
                 <div class="thumbnail-container">
-                    <img src="img/ui/placeholder.png" data-hash="${user.imageHash || ''}" />
+                    <img src="img/ui/placeholder.png" data-hash="${escapeHtml(user.imageHash || '')}" />
                 </div>
                 <div class="card-content">
-                    <p class="card-name">${user.name}</p>
+                    <p class="card-name">${apiTextHtml(user.name)}</p>
                     <div class="card-detail">
                         <span class="material-symbols-outlined">person_add</span>Add Share
                     </div>

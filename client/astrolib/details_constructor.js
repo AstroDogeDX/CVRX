@@ -1,3 +1,4 @@
+import { decodeHtmlEntities } from './html.js';
 // =======
 // DETAILS CONSTRUCTOR MODULE
 // =======
@@ -87,14 +88,6 @@ export function applyAutoFitFont(element, { maxFontSize = 24, minFontSize = 12, 
 // ===========
 // HELPER FUNCTIONS
 // ===========
-
-// Helper function to decode HTML entities
-function decodeHtmlEntities(text) {
-    if (!text) return text;
-    const textarea = document.createElement('textarea');
-    textarea.innerHTML = text;
-    return textarea.value;
-}
 
 // Helper function to determine current entity type from the details window
 function getCurrentEntityType(entityId) {
@@ -224,6 +217,7 @@ function createDetailsSegment(options = {}) {
         iconType = 'material', // 'material' or 'image'
         iconHash,
         text,
+        suffix,
         clickable = false,
         onClick,
         tooltip
@@ -255,7 +249,8 @@ function createDetailsSegment(options = {}) {
     // Add text content
     if (text) {
         const textElement = document.createElement('span');
-        textElement.innerHTML = text;
+        textElement.textContent = decodeHtmlEntities(text);
+        if (suffix) textElement.append(' ', suffix);
         segment.appendChild(textElement);
     }
     
@@ -860,15 +855,15 @@ function createUserDetailsHeader(entityInfo, ShowDetailsCallback, entityId, isMy
             }
         }
         
-        // Construct the text with instance ID in smaller, darker font
-        const instanceText = instanceId ? 
-            `${worldName} <span class="instance-id">${instanceId}</span>` : 
-            worldName;
-        
+        const idLabel = document.createElement('span');
+        idLabel.className = 'instance-id';
+        idLabel.textContent = instanceId;
+
         instanceSegment = createDetailsSegment({
             iconType: 'image',
             iconHash: entityInfo.instance.world?.imageHash,
-            text: instanceText,
+            text: worldName,
+            suffix: instanceId ? idLabel : null,
             clickable: entityInfo.instance.id ? true : false,
             onClick: entityInfo.instance.id ? () => ShowDetailsCallback(DetailsType.Instance, entityInfo.instance.id) : null,
             tooltip: entityInfo.instance.id ? 'Current Instance' : null
@@ -1058,7 +1053,7 @@ async function ShowDetails(entityType, entityId, dependencies) {
                             const confirmTitle = createElement('div', { className: 'prompt-title', textContent: 'Remove Friend' });
                             const confirmText = createElement('div', {
                                 className: 'prompt-text',
-                                textContent: `Are you sure you want to remove ${entityInfo.name} from your friends list?`,
+                                textContent: `Are you sure you want to remove ${decodeHtmlEntities(entityInfo.name)} from your friends list?`,
                             });
                             const confirmButtons = createElement('div', { className: 'prompt-buttons' });
 
@@ -1284,7 +1279,7 @@ async function ShowDetails(entityType, entityId, dependencies) {
                             const confirmTitle = createElement('div', { className: 'prompt-title', textContent: 'Block User' });
                             const confirmText = createElement('div', {
                                 className: 'prompt-text',
-                                textContent: `Are you sure you want to block ${entityInfo.name}?`,
+                                textContent: `Are you sure you want to block ${decodeHtmlEntities(entityInfo.name)}?`,
                             });
                             const confirmButtons = createElement('div', { className: 'prompt-buttons' });
 
@@ -2133,13 +2128,15 @@ async function ShowDetails(entityType, entityId, dependencies) {
             if (isGroupInstance && entityInfo.group) {
                 const groupId = entityInfo.group.id || null;
                 const groupName = entityInfo.group.name || 'Unknown Group';
-                const verifiedBadge = entityInfo.group.isVerified
-                    ? ' <span class="material-symbols-outlined details-segment-verified-badge" data-tooltip="Verified Group">verified</span>'
-                    : '';
+                const verifiedBadge = document.createElement('span');
+                verifiedBadge.className = 'material-symbols-outlined details-segment-verified-badge';
+                verifiedBadge.dataset.tooltip = 'Verified Group';
+                verifiedBadge.textContent = 'verified';
                 groupSegment = createDetailsSegment({
                     iconType: 'image',
                     iconHash: entityInfo.group.imageHash,
-                    text: `${groupName}${verifiedBadge}`,
+                    text: groupName,
+                    suffix: entityInfo.group.isVerified ? verifiedBadge : null,
                     clickable: !!groupId,
                     onClick: groupId ? () => showGroupDetails(groupId) : null,
                     tooltip: groupId ? 'View Group' : null,
@@ -2363,7 +2360,6 @@ async function ShowDetails(entityType, entityId, dependencies) {
 
 export {
     DetailsType,
-    decodeHtmlEntities,
     getCurrentEntityType,
     getEntityClassPrefix,
     updateDetailsWindowClasses,
