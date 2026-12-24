@@ -2452,7 +2452,6 @@ function finalizeInviteSection(sectionKey) {
 // Janky invite listener
 window.API.onInvites(async (_event, invites) => {
     log('Invites Received!');
-    log(invites);
 
     // Re-render only this section's contents; other sections stay put.
     clearInviteSection('invites');
@@ -2659,7 +2658,6 @@ window.API.onInvites(async (_event, invites) => {
 // Janky invite request listener
 window.API.onInviteRequests((_event, requestInvites) => {
     log('Requests to Invite Received!');
-    log(requestInvites);
 
     clearInviteSection('invite-requests');
 
@@ -2744,7 +2742,6 @@ window.API.onInviteRequests((_event, requestInvites) => {
 // Janky friend request listener
 window.API.onFriendRequests((_event, friendRequests) => {
     log('On Friend Requests received!');
-    log(friendRequests);
 
     clearInviteSection('friend-requests');
 
@@ -2834,7 +2831,6 @@ window.API.onFriendRequests((_event, friendRequests) => {
 window.API.onGroupInvitesUpdated((_event, payload) => {
     const invites = payload?.invites ?? [];
     log('Group Invites Received!');
-    log(invites);
 
     clearInviteSection('group-invites');
 
@@ -2969,7 +2965,6 @@ window.API.onActiveUserContentFailed((_event, contentType) => {
 // Janky recent activity
 window.API.onRecentActivityUpdate((_event, recentActivities) => {
     log('[On] Recent Activity Update');
-    log(recentActivities);
 
     const historyWrapperNode = document.querySelector('.home-history--history-wrapper');
     const newNodes = [];

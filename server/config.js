@@ -270,8 +270,6 @@ exports.ClearCredentials = async (username) => {
 
 exports.UpdateConfig = async (newConfigSettings) => {
 
-    log.info('[UpdateConfig] Attempting to update the config', newConfigSettings);
-
     if (Object.prototype.hasOwnProperty.call(newConfigSettings, 'CacheMaxSizeInMegabytes')) {
         const cacheSize = newConfigSettings.CacheMaxSizeInMegabytes;
 
@@ -553,19 +551,8 @@ exports.SetFriendNotificationForUser = async (userId, enabled) => {
     await UpdateJsonFile(FileType.CONFIG);
 };
 
-exports.IsFriendNotificationEnabled = (userId) => {
-    const globalEnabled = config.ShowFriendNotifications;
-    const userEnabled = config.FriendNotificationsList[userId] === true;
-    const result = globalEnabled && userEnabled;
-    
-    log.info(`[IsFriendNotificationEnabled] Checking for userId: ${userId}`);
-    log.info(`[IsFriendNotificationEnabled] Global notifications enabled: ${globalEnabled}`);
-    log.info(`[IsFriendNotificationEnabled] User in notification list: ${userEnabled}`);
-    log.info(`[IsFriendNotificationEnabled] Result: ${result}`);
-    log.info(`[IsFriendNotificationEnabled] Full notification list: ${JSON.stringify(config.FriendNotificationsList)}`);
-    
-    return result;
-};
+exports.IsFriendNotificationEnabled = userId =>
+    config.ShowFriendNotifications && config.FriendNotificationsList?.[userId] === true;
 
 exports.GetInviteNotificationsEnabled = () => config.ShowInviteNotifications;
 

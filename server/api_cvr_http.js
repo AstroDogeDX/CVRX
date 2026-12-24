@@ -38,11 +38,11 @@ function requestError(error) {
 async function Get(url, authenticated = true, apiVersion = 1, escapeResponse = true) {
     try {
         const response = await (authenticated ? (apiVersion === 1 ? CVRApi : CVRApiV2) : UnauthenticatedCVRApi).get(url);
-        log.debug(`[GET] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`, response.data);
+        log.debug(`[GET] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`);
         return escapeResponse ? utils.EscapeHtml(response.data.data) : response.data.data;
     }
     catch (error) {
-        log.error(`[GET] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.toString(), error.stack, error?.response?.data);
+        log.error(`[GET] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.message);
         throw requestError(error);
     }
 }
@@ -50,11 +50,11 @@ async function Get(url, authenticated = true, apiVersion = 1, escapeResponse = t
 async function Post(url, data, authenticated = true, apiVersion = 1, escapeResponse = true) {
     try {
         const response = await (authenticated ? (apiVersion === 1 ? CVRApi : CVRApiV2) : UnauthenticatedCVRApi).post(url, data);
-        log.debug(`[Post] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`, response.data);
+        log.debug(`[Post] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`);
         return escapeResponse ? utils.EscapeHtml(response.data) : response.data;
     }
     catch (error) {
-        log.error(`[Post] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.toString(), error.stack, error?.response?.data);
+        log.error(`[Post] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.message);
         throw requestError(error);
     }
 }
@@ -74,11 +74,11 @@ async function PostForm(url, fields, authenticated = true, apiVersion = 1, escap
             },
             maxBodyLength: Infinity,
         });
-        log.debug(`[PostForm] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`, response.data);
+        log.debug(`[PostForm] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`);
         return escapeResponse ? utils.EscapeHtml(response.data) : response.data;
     }
     catch (error) {
-        log.error(`[PostForm] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.toString(), error.stack, error?.response?.data);
+        log.error(`[PostForm] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.message);
         if (error?.response?.data?.message) {
             throw new Error(error.response.data.message);
         }
@@ -89,11 +89,11 @@ async function PostForm(url, fields, authenticated = true, apiVersion = 1, escap
 async function Patch(url, data, authenticated = true, apiVersion = 1, escapeResponse = true) {
     try {
         const response = await (authenticated ? (apiVersion === 1 ? CVRApi : CVRApiV2) : UnauthenticatedCVRApi).patch(url, data);
-        log.debug(`[Patch] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`, response.data);
+        log.debug(`[Patch] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`);
         return escapeResponse ? utils.EscapeHtml(response.data) : response.data;
     }
     catch (error) {
-        log.error(`[Patch] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.toString(), error.stack, error?.response?.data);
+        log.error(`[Patch] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.message);
         if (error?.response?.data?.message) {
             throw new Error(error.response.data.message);
         }
@@ -119,11 +119,11 @@ async function Put(url, filePathsMap, authenticated = true, apiVersion = 1, esca
                 },
                 maxBodyLength: Infinity,
             });
-        log.debug(`[Put] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`, response.data);
+        log.debug(`[Put] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`);
         return escapeResponse ? utils.EscapeHtml(response.data) : response.data;
     }
     catch (error) {
-        log.error(`[Put] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.toString(), error.stack, error?.response?.data);
+        log.error(`[Put] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.message);
         if (error?.response?.data?.message) {
             throw new Error(error.response.data.message);
         }
@@ -134,11 +134,11 @@ async function Put(url, filePathsMap, authenticated = true, apiVersion = 1, esca
 async function Delete(url, authenticated = true, apiVersion = 1, escapeResponse = true) {
     try {
         const response = await (authenticated ? (apiVersion === 1 ? CVRApi : CVRApiV2) : UnauthenticatedCVRApi).delete(url);
-        log.debug(`[DELETE] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`, response.data);
+        log.debug(`[DELETE] [${response.status}] [${authenticated ? '' : 'Non-'}Auth] ${url}`);
         return escapeResponse ? utils.EscapeHtml(response.data) : response.data;
     }
     catch (error) {
-        log.error(`[DELETE] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.toString(), error.stack, error?.response?.data);
+        log.error(`[DELETE] [Error] [${authenticated ? '' : 'Non-'}Auth] ${url}`, error.message);
         if (error?.response?.data?.message) {
             throw new Error(error.response.data.message);
         }

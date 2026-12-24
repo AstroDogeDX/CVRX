@@ -1,15 +1,6 @@
 import { decodeHtmlEntities } from '../astrolib/html.js';
 // Notification window JavaScript
 
-// Safe logging function that respects the user's preference for built-in logging
-function log(message, data = null) {
-    if (window.NotificationAPI) {
-        window.NotificationAPI.logInfo(`[NotificationWindow] ${message}`, data);
-    } else {
-        console.log(`[NotificationWindow] ${message}`, data);
-    }
-}
-
 function logError(message, error = null) {
     if (window.NotificationAPI) {
         window.NotificationAPI.logError(`[NotificationWindow] ${message}`, error);
@@ -58,8 +49,6 @@ function setTextContent(element, content) {
 // Render notification content
 function renderNotification(notificationData) {
     try {
-        log('Rendering notification', notificationData);
-
         // Set title and message
         setTextContent(elements.title, notificationData.title || 'Notification');
         setTextContent(elements.message, notificationData.message || '');
@@ -108,8 +97,6 @@ function renderNotification(notificationData) {
 
         // Add fade-in animation
         elements.content.classList.add('fade-in');
-
-        log('Notification rendered successfully');
     } catch (error) {
         logError('Failed to render notification', error);
     }
@@ -155,7 +142,6 @@ function renderActions(actions) {
 // Handle action button clicks
 function handleActionClick(action) {
     try {
-        log('Action clicked', action);
         
         if (window.NotificationAPI) {
             window.NotificationAPI.performAction(action.type || 'action', action.data || {});
@@ -181,7 +167,6 @@ function updateProgress(percentage) {
 // Close notification with animation
 function closeNotification() {
     try {
-        log('Closing notification');
         
         elements.content.classList.add('fade-out');
         
@@ -209,7 +194,6 @@ function handleNotificationClick(event) {
     }
 
     try {
-        log('Notification clicked');
         
         if (window.NotificationAPI) {
             window.NotificationAPI.clickNotification({
@@ -229,16 +213,12 @@ function setupMouseEventListeners() {
         if (notificationContainer && window.NotificationAPI) {
             
             notificationContainer.addEventListener('mouseenter', () => {
-                log('Mouse entered notification');
                 window.NotificationAPI.notifyMouseEnter();
             });
 
             notificationContainer.addEventListener('mouseleave', () => {
-                log('Mouse left notification');
                 window.NotificationAPI.notifyMouseLeave();
             });
-
-            log('Mouse event listeners set up successfully');
         }
     } catch (error) {
         logError('Failed to set up mouse event listeners', error);
@@ -248,8 +228,6 @@ function setupMouseEventListeners() {
 // Initialize notification window
 function initializeNotification() {
     try {
-        log('Initializing notification window');
-
         // Initialize DOM elements
         initializeElements();
 
@@ -268,7 +246,6 @@ function initializeNotification() {
         // Listen for notification data from main process
         if (window.NotificationAPI) {
             window.NotificationAPI.onNotificationData((event, notificationData) => {
-                log('Received notification data', notificationData);
                 renderNotification(notificationData);
             });
         }
@@ -279,8 +256,6 @@ function initializeNotification() {
                 closeNotification();
             }
         });
-
-        log('Notification window initialized successfully');
     } catch (error) {
         logError('Failed to initialize notification window', error);
     }
@@ -288,11 +263,6 @@ function initializeNotification() {
 
 // Handle window load
 window.addEventListener('DOMContentLoaded', initializeNotification);
-
-// Handle window unload
-window.addEventListener('beforeunload', () => {
-    log('Notification window unloading');
-});
 
 // Export for potential external use
 window.NotificationRenderer = {

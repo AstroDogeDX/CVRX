@@ -246,10 +246,6 @@ function applyFriendFilter(filterType) {
             
             if (friendData && friendData.categories && Array.isArray(friendData.categories)) {
                 matchesButtonFilter = friendData.categories.includes(filterType);
-                // Debug logging
-                if (filterType !== 'all' && filterType !== 'online') {
-                    log(`Friend: ${friendName}, Categories: ${JSON.stringify(friendData.categories)}, Filter: ${filterType}, Matches: ${matchesButtonFilter}`);
-                }
             } else {
                 // If no categories or friend not found, don't show for category filters
                 matchesButtonFilter = false;
@@ -272,8 +268,7 @@ export { applyFriendFilter };
 
 // Function to handle friends refresh
 export function handleFriendsRefresh(friends, isRefresh) {
-    log('Friends Refresh! isRefresh: ' + isRefresh);
-    log(friends);
+    log(`Friends ${isRefresh ? 'refresh' : 'update'}: ${friends.length}`);
 
     // Store friends data globally for category filtering
     friendsData = {};
@@ -479,20 +474,15 @@ export function handleFriendsRefresh(friends, isRefresh) {
         // shared .friend-name rule, scales down for long names instead of wrapping.
         applyAutoFitFont(friendCard.querySelector('.friend-name'), { maxFontSize: 16, minFontSize: 10 });
 
-        // Notification toggle — fetch initial state in the background, then
-        // mirror the details-page button's enabled/disabled visual state.
         const notificationButton = friendCard.querySelector('.notification-toggle');
-        let notificationEnabled = false;
+        let notificationEnabled = friend.notificationEnabled;
         const renderNotificationState = () => {
             notificationButton.querySelector('.material-symbols-outlined').textContent =
                 notificationEnabled ? 'notifications_active' : 'notifications_off';
             notificationButton.classList.toggle('active', notificationEnabled);
             notificationButton.dataset.tooltip = notificationEnabled ? 'Notifications on' : 'Notifications off';
         };
-        window.API.isFriendNotificationEnabled(friend.id).then(enabled => {
-            notificationEnabled = enabled;
-            renderNotificationState();
-        }).catch(err => log(`Failed to read notification state for ${friend.id}: ${err}`));
+        renderNotificationState();
 
         notificationButton.addEventListener('click', async (e) => {
             e.stopPropagation();
@@ -707,28 +697,20 @@ function applyAvatarFilter(filterType) {
         
         let matchesButtonFilter = false;
         
-        // Get the avatar name
-        const avatarNameElement = card.querySelector('.card-name');
-        const avatarNameText = avatarNameElement.textContent;
-        
         // Find the avatar in our avatars data by id
         const avatarData = avatarsData[card.dataset.id];
         card.style.order = avatarData?.categoryPositions?.[filterType] ?? '';
         
         if (avatarData) {
-            log(`Avatar: ${avatarNameText}, Categories: ${JSON.stringify(avatarData.categories)}, Filter: ${filterType}`);
-            
             if (avatarData.categories && Array.isArray(avatarData.categories)) {
                 matchesButtonFilter = avatarData.categories.includes(filterType);
             } else {
                 // If no categories array exists, show for 'avtrmine' filter (assume it's user's avatar)
                 matchesButtonFilter = filterType === 'avtrmine';
-                log(`Avatar ${avatarNameText} has no categories, treating as ${filterType === 'avtrmine' ? 'owned' : 'not owned'}`);
             }
         } else {
             // If avatar not found in data, show for 'avtrmine' filter as fallback
             matchesButtonFilter = filterType === 'avtrmine';
-            log(`Avatar ${avatarNameText} not found in avatarsData, treating as ${filterType === 'avtrmine' ? 'owned' : 'not owned'}`);
         }
         
         // Show card only if it matches both text and button filters
@@ -748,7 +730,6 @@ export { applyAvatarFilter };
 // Function to handle active user avatars refresh
 export function handleAvatarsRefresh(ourAvatars) {
     log('[On] GetActiveUserAvatars');
-    log(ourAvatars);
 
     // Store avatars data globally for category filtering
     // Clear the existing object and repopulate it instead of reassigning
@@ -924,20 +905,13 @@ export { worldsData };
 export async function loadWorldCategories() {
     try {
         const categories = await window.API.getCategories();
-        log('Raw categories from API:');
-        log(categories);
         
         if (categories && categories.worlds) {
-            log('World categories before filtering:');
-            log(categories.worlds);
-            
             // Filter out the categories we want to ignore
             worldCategories = categories.worlds.filter(category => 
                 !['wrldactive', 'wrldnew', 'wrldtrending', 'wrldavatars', 'wrldpublic', 'wrldrecentlyupdated'].includes(category.id)
             );
             
-            log('World categories after filtering:');
-            log(worldCategories);
             updateWorldFilterButtons();
         } else {
             log('No world categories found in API response');
@@ -1023,23 +997,17 @@ function applyWorldFilter(filterType) {
         
         let matchesButtonFilter = false;
         
-        // Get the world name
-        const worldNameElement = card.querySelector('.card-name');
-        const worldNameText = worldNameElement.textContent;
-        
         // Find the world in our worlds data by id
         const worldData = worldsData[card.dataset.id];
         card.style.order = worldData?.categoryPositions?.[filterType] ?? '';
         
         if (worldData && worldData.categories && Array.isArray(worldData.categories)) {
             matchesButtonFilter = worldData.categories.includes(filterType);
-            log(`World: ${worldNameText}, Categories: ${JSON.stringify(worldData.categories)}, Filter: ${filterType}, Matches: ${matchesButtonFilter}`);
         } else {
             // If no categories found, only show for fallback cases where we know the world should match
             // For "wrldmine" filter, we shouldn't show worlds without proper category data
             // For custom categories, we also shouldn't show worlds without categories
             matchesButtonFilter = false;
-            log(`World ${worldNameText} has no categories or not found in worldsData, hiding for filter: ${filterType}`);
         }
         
         // Show card only if it matches both text and button filters
@@ -1059,7 +1027,6 @@ export { applyWorldFilter };
 // Function to handle active user worlds refresh
 export function handleWorldsRefresh(ourWorlds) {
     log('[On] GetActiveUserWorlds');
-    log(ourWorlds);
 
     // Store worlds data globally for category filtering
     // Clear the existing object and repopulate it instead of reassigning
@@ -1324,24 +1291,17 @@ function applyPropFilter(filterType) {
         
         let matchesButtonFilter = false;
         
-        // Get the prop name
-        const propNameElement = card.querySelector('.card-name');
-        const propNameText = propNameElement.textContent;
-        
         // Find the prop in our props data by id
         const propData = propsData[card.dataset.id];
         card.style.order = propData?.categoryPositions?.[filterType] ?? '';
         
         if (propData && propData.categories && Array.isArray(propData.categories)) {
             matchesButtonFilter = propData.categories.includes(filterType);
-            // Debug logging
-            log(`Prop: ${propNameText}, Categories: ${JSON.stringify(propData.categories)}, Filter: ${filterType}, Matches: ${matchesButtonFilter}`);
         } else {
             // If no categories found, only show for fallback cases where we know the prop should match
             // For "propmine" filter, we shouldn't show props without proper category data
             // For "propshared" and custom categories, we also shouldn't show props without categories
             matchesButtonFilter = false;
-            log(`Prop ${propNameText} has no categories or not found in propsData, hiding for filter: ${filterType}`);
         }
         
         // Show card only if it matches both text and button filters
@@ -1361,7 +1321,6 @@ export { applyPropFilter };
 // Function to handle active user props refresh
 export function handlePropsRefresh(ourProps) {
     log('[On] GetActiveUserProps');
-    log(ourProps);
 
     // Store props data globally for category filtering
     // Clear the existing object and repopulate it instead of reassigning

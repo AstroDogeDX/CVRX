@@ -203,34 +203,10 @@ class NotificationHelper {
             return Promise.resolve();
         }
 
-        try {
-            log.info('[XSOverlay] Attempting to send notification:', {
-                title: options.title,
-                hasImage: !!(options.image || options.avatar),
-                imageType: typeof (options.image || options.avatar)
-            });
-            
-            const xsClient = getXSOverlayClient();
-            
-            // Ensure client is connected
-            if (!xsClient.isReady()) {
-                log.info('[XSOverlay] Client not ready, connecting...');
-                await xsClient.connect();
-            }
-
-            // Convert to XSOverlay format
-            const xsNotification = await this.convertToXSOverlayFormat(options);
-            log.debug('[XSOverlay] Converted notification:', xsNotification);
-            
-            // Send the notification
-            const result = await xsClient.sendNotification(xsNotification);
-            log.info('[XSOverlay] Notification processing completed');
-            return result;
-            
-        } catch (error) {
-            log.warn('Failed to send XSOverlay notification:', error.message);
-            throw error;
-        }
+        const xsClient = getXSOverlayClient();
+        if (!xsClient.isReady()) await xsClient.connect();
+        const xsNotification = await this.convertToXSOverlayFormat(options);
+        return xsClient.sendNotification(xsNotification);
     }
 
     // Convert unified options to XSOverlay notification format

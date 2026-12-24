@@ -105,8 +105,7 @@ class NotificationManager {
                     }
                 }
             };
-            
-            log.debug('Display info calculated:', displayInfo);
+
             return displayInfo;
         } catch (error) {
             log.error('Failed to get display info:', error);
@@ -224,7 +223,6 @@ class NotificationManager {
                 }
             });
 
-            log.debug('Notification window created at position:', position, 'with fixed height:', this.notificationHeight);
             return notificationWindow;
         } catch (error) {
             log.error('Failed to create notification window:', error);
@@ -247,7 +245,7 @@ class NotificationManager {
 
             // Check if we should suppress notifications during post-login
             if (this.shouldSuppressPostLoginNotifications()) {
-                log.debug('Suppressing notification during post-login:', notificationData.title || 'Untitled');
+                log.debug('Suppressing notification during post-login');
                 return null;
             }
 
@@ -302,7 +300,7 @@ class NotificationManager {
                 }
             });
 
-            log.info('Notification shown:', notificationData.title || 'Untitled');
+            log.debug('Notification shown');
             return notificationWindow;
         } catch (error) {
             log.error('Failed to show notification:', error);
@@ -585,8 +583,7 @@ class NotificationManager {
                 }
                 
                 this.activeNotifications.splice(index, 1);
-                log.debug('Notification removed from active list');
-                
+
                 // Safely reposition and process queue
                 try {
                     this.repositionNotifications();
@@ -727,8 +724,6 @@ class NotificationManager {
         notification.autoDismissTimer = setTimeout(() => {
             this.closeNotification(notificationWindow);
         }, timeout);
-
-        log.debug(`Auto-dismiss timer started for notification: ${timeout}ms`);
     }
 
     // Pause the auto-dismiss timer for a notification
@@ -744,8 +739,6 @@ class NotificationManager {
         // Clear the current timer
         clearTimeout(notification.autoDismissTimer);
         notification.autoDismissTimer = null;
-
-        log.debug(`Auto-dismiss timer paused. Remaining: ${notification.remainingTimeout}ms`);
     }
 
     // Resume the auto-dismiss timer for a notification
@@ -760,8 +753,6 @@ class NotificationManager {
             notification.autoDismissTimer = setTimeout(() => {
                 this.closeNotification(notificationWindow);
             }, notification.remainingTimeout);
-
-            log.debug(`Auto-dismiss timer resumed. Remaining: ${notification.remainingTimeout}ms`);
         }
     }
 
@@ -773,7 +764,6 @@ class NotificationManager {
 
         notification.isHovered = true;
         this.pauseAutoDismissTimer(notificationWindow);
-        log.debug('Mouse entered notification - auto-dismiss paused');
     }
 
     // Handle mouse leave event for a notification
@@ -784,7 +774,6 @@ class NotificationManager {
 
         notification.isHovered = false;
         this.resumeAutoDismissTimer(notificationWindow);
-        log.debug('Mouse left notification - auto-dismiss resumed');
     }
 
     // Clear auto-dismiss timer for a notification
@@ -798,7 +787,6 @@ class NotificationManager {
             notification.autoDismissTimer = null;
         }
         notification.remainingTimeout = null;
-        log.debug('Auto-dismiss timer cleared');
     }
 
     // Cleanup method for app shutdown

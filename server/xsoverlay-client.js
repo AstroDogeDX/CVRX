@@ -36,10 +36,9 @@ class XSOverlayClient {
 
             this.ws.on('message', (data) => {
                 try {
-                    const message = JSON.parse(data.toString());
-                    log.debug('[XSOverlay] Received message:', message);
+                    JSON.parse(data.toString());
                 } catch (err) {
-                    log.warn('[XSOverlay] Failed to parse message:', data.toString());
+                    log.warn('[XSOverlay] Failed to parse message');
                 }
             });
 
@@ -129,21 +128,12 @@ class XSOverlayClient {
         return new Promise((resolve, reject) => {
             try {
                 const message = JSON.stringify(xsMessage);
-                log.info('[XSOverlay] Sending notification:', {
-                    title: notificationData.title,
-                    content: notificationData.content,
-                    hasIcon: !!notificationData.icon,
-                    iconPath: notificationData.icon || 'default',
-                    useBase64Icon: notificationData.useBase64Icon
-                });
-                log.debug('[XSOverlay] Full message structure:', xsMessage);
-                
                 this.ws.send(message, (error) => {
                     if (error) {
                         log.error('[XSOverlay] Failed to send notification:', error.message);
                         reject(error);
                     } else {
-                        log.info('[XSOverlay] Notification sent successfully');
+                        log.debug('[XSOverlay] Notification sent successfully');
                         resolve();
                     }
                 });

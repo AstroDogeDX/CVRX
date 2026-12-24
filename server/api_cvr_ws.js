@@ -419,7 +419,7 @@ function ConnectWebsocket(username, accessKey) {
 
             // Ignore binary messages, but log them
             if (isBinary) {
-                log.warn(`[ConnectWebsocket] [onMessage] {${socket.uniqueId}} Received Message in binary...`, messageBuffer?.toString());
+                log.warn(`[ConnectWebsocket] Ignoring binary message (${messageBuffer.length} bytes)`);
                 return;
             }
 
@@ -431,15 +431,13 @@ function ConnectWebsocket(username, accessKey) {
                     // dispatchMessage applies the HTML-escape that used to be inline
                     // here, plus adaptive coalescing under burst load.
                     dispatchMessage(responseType, processedData, message);
-                    const logObj = { 'API Original Data': data, 'CVRX Processed Data': processedData };
-                    log.debug(`[ConnectWebsocket] [onMessage] {${socket.uniqueId}} Type: ${GetResponseTypeName(responseType)} (${responseType}), Msg: ${message}`, logObj);
+                    log.debug(`[ConnectWebsocket] Received ${GetResponseTypeName(responseType)} (${responseType})`);
                 }
                 else {
-                    log.warn(`[ConnectWebsocket] [onMessage] {${socket.uniqueId}} Response type ${responseType} is not mapped! Msg: ${message}`, data);
+                    log.warn(`[ConnectWebsocket] Unmapped response type ${responseType}`);
                 }
             } catch (e) {
-                log.error(e);
-                log.error(`[ConnectWebsocket] [onMessage] {${socket.uniqueId}} Failed to parse the base message. This could mean the API changed...`, messageBuffer?.toString());
+                log.error('[ConnectWebsocket] Could not process inbound message', e.message);
             }
         });
     });

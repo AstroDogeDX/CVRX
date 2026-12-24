@@ -170,7 +170,7 @@ class Core {
     #ResetCachingObjects() {
         this.relationships?.stop();
         this.relationships = new Relationships(CVRHttp, LoadUserImages, (ids, listChanged) => {
-            if (listChanged) this.SendToRenderer('friends-refresh', Object.values(this.friends), true);
+            if (listChanged) this.publishFriends(true);
             if (ids.length) {
                 this.SendToRenderer('relationships-changed', ids.map(id => ({ id, ...this.relationships.flags(id) })));
                 this.publishInstances();
@@ -802,7 +802,7 @@ class Core {
             const content = await this.GetContentByCategories(contentType, categories, Config.GetConfig().ContentSort[contentType]);
             if (this.latestContentRequest[contentType] !== request) return;
 
-            log.info(`[UpdateOurUserContent] Loaded ${content.length} ${contentType} from ${categories.length} categories`);
+            log.debug(`[UpdateOurUserContent] Loaded ${content.length} ${contentType} from ${categories.length} categories`);
             this.SendToRenderer(channel, content);
         }
         catch (error) {
@@ -861,8 +861,6 @@ class Core {
     }
 
     async UpdateRecentActivity(updateType, updateInfo) {
-        log.info(`[UpdateRecentActivity] Called with type: ${updateType}, updateInfo count: ${Array.isArray(updateInfo) ? updateInfo.length : 1}`);
-        
         switch (updateType) {
             case ActivityUpdatesType.Friends: {
 
@@ -943,91 +941,6 @@ class Core {
 
                     // Ignore updates if they are the same as the previous state
                     if (IsObjectEqualExcept(current, previous, [])) continue;
-
-                    // Log friend update for debugging
-                    log.info(`[FriendNotification] Processing friend update for ID: ${friendUpdate.id}`);
-                    log.info(`[FriendNotification] Friend name: ${current.name || 'Unknown'}`);
-                    log.info(`[FriendNotification] Is initial update: ${isInitial}`);
-                    
-                    // Check if we have notification settings for this user
-                    const notificationEnabled = Config.IsFriendNotificationEnabled(friendUpdate.id);
-                    log.info(`[FriendNotification] Notification enabled for ${friendUpdate.id}: ${notificationEnabled}`);
-                    
-                    // Log previous and current states
-                    if (previous) {
-                        log.info(`[FriendNotification] Previous state - isOnline: ${previous.isOnline}, isConnected: ${previous.isConnected}, hasInstance: ${!!previous.instance}`);
-                    } else {
-                        log.info(`[FriendNotification] No previous state (first time seeing this friend)`);
-                    }
-                    log.info(`[FriendNotification] Current state - isOnline: ${current.isOnline}, isConnected: ${current.isConnected}, hasInstance: ${!!current.instance}`);
-                    
-                    // Check for friend coming online and send notification if enabled
-                    if (!isInitial && notificationEnabled) {
-                        // Friend states explained:
-                        // - Offline: isOnline = false (user is not connected to CVR servers)
-                        // - Offline Instance: isOnline = true, isConnected = false (connected to CVR but in an offline instance)
-                        // - Private Instance: isOnline = true, isConnected = true, instance = null
-                        // - Public/Friends Instance: isOnline = true, isConnected = true, instance = {...}
-                        
-                        let shouldNotify = false;
-                        let notificationReason = '';
-                        
-                        if (previous) {
-                            // We have a previous state - check for offline to online transition
-                            const wasTrulyOffline = !previous.isOnline;
-                            const isNowInAnyOnlineState = current.isOnline;
-                            
-                            log.info(`[FriendNotification] Was truly offline: ${wasTrulyOffline}, Is now in any online state: ${isNowInAnyOnlineState}`);
-                            
-                            if (wasTrulyOffline && isNowInAnyOnlineState) {
-                                shouldNotify = true;
-                                notificationReason = 'Friend came online from offline state';
-                            }
-                        } else {
-                            // No previous state - if friend is currently online, assume they just came online
-                            // This handles the case where we're seeing this friend for the first time
-                            if (current.isOnline) {
-                                shouldNotify = true;
-                                notificationReason = 'Friend is online (first time tracking)';
-                                log.info(`[FriendNotification] No previous state but friend is online - assuming they just came online`);
-                            }
-                        }
-                        
-                        if (shouldNotify) {
-                            log.info(`[FriendNotification] ${notificationReason} - SENDING NOTIFICATION`);
-                            
-                            // Friend came online, send system notification
-                            const { Notification } = require('electron');
-                            const friendName = current.name || 'Friend';
-                            
-                            // Determine what kind of instance they joined
-                            let instanceType = 'online';
-                            if (!current.isConnected) {
-                                instanceType = 'an Offline Instance';
-                            } else if (!current.instance) {
-                                instanceType = 'a Private Instance';
-                            } else if (current.instance.name) {
-                                instanceType = current.instance.name;
-                            }
-                            
-                            log.info(`[FriendNotification] Instance type determined: ${instanceType}`);
-                            
-                            // Use custom notification system instead of native notifications
-                            log.info(`[FriendNotification] ${friendName} notification will be sent via NotificationHelper`);
-                        } else {
-                            if (previous) {
-                                log.info(`[FriendNotification] No notification sent - Friend was already online or didn't come online`);
-                            } else {
-                                log.info(`[FriendNotification] No notification sent - Friend is offline (first time tracking)`);
-                            }
-                        }
-                    } else {
-                        if (isInitial) {
-                            log.info(`[FriendNotification] No notification sent - Initial update`);
-                        } else if (!notificationEnabled) {
-                            log.info(`[FriendNotification] No notification sent - Notifications not enabled for this friend`);
-                        }
-                    }
 
                     if (isOfflineInstanceState(current) && !isOfflineInstanceState(previous)) {
                         // Entering an offline instance — defer surfacing this. If a follow-up
@@ -1116,6 +1029,16 @@ class Core {
         this.SendToRenderer('recent-activity-update', this.recentActivity);
     }
 
+    publishFriends(isRefresh) {
+        // Send the effective preference with each card instead of making a
+        // separate round trip to the main process for each rendered friend.
+        const friends = Object.values(this.friends).map(friend => ({
+            ...friend,
+            notificationEnabled: Config.IsFriendNotificationEnabled(friend.id),
+        }));
+        this.SendToRenderer('friends-refresh', friends, isRefresh);
+    }
+
     async PresenceUpdate(friendsInfo) {
         const session = this.relationships;
         if (!session.self || !Array.isArray(friendsInfo)) return;
@@ -1162,7 +1085,6 @@ class Core {
                     
                     try {
                         await NotificationHelper.showFriendOnlineNotification(friendInstance);
-                        log.info(`[FriendOnlineNotification] Sent notification for ${friendInstance.name || 'Unknown'} coming online`);
                     } catch (error) {
                         log.error('[FriendOnlineNotification] Failed to send notification:', error);
                     }
@@ -1172,7 +1094,7 @@ class Core {
             if (session.stopped) return;
         }
 
-        this.SendToRenderer('friends-refresh', Object.values(this.friends), false);
+        this.publishFriends(false);
         try {
             await this.UpdateRecentActivity(ActivityUpdatesType.Friends, friendsInfo.filter(f => f.id === this.ourUserId || this.friends[f.id]));
         } catch (error) {
@@ -1252,7 +1174,6 @@ class Core {
                     await NotificationHelper.showInviteNotification(invite);
                     // Mark this invite as notified
                     this.notifiedInvites.set(invite.id, Date.now());
-                    log.info(`[InviteNotification] Sent notification for invite from ${invite.user?.name || 'Someone'}`);
                 } catch (error) {
                     log.error('[InviteNotification] Failed to send notification:', error);
                 }
@@ -1310,7 +1231,6 @@ class Core {
                     await NotificationHelper.showInviteRequestNotification(requestInvite);
                     // Mark this invite request as notified
                     this.notifiedInviteRequests.set(requestInvite.id, Date.now());
-                    log.info(`[InviteRequestNotification] Sent notification for invite request from ${requestInvite.sender?.name || 'Someone'}`);
                 } catch (error) {
                     log.error('[InviteRequestNotification] Failed to send notification:', error);
                 }
@@ -2032,7 +1952,6 @@ class Core {
                 try {
                     await NotificationHelper.showGroupInviteNotification(invite);
                     this.notifiedGroupInvites.set(invite.groupId, Date.now());
-                    log.info(`[GroupInviteNotification] Sent notification for group invite to ${invite.groupName || 'a group'} from ${invite.invitedByName || 'someone'}`);
                 } catch (error) {
                     log.error('[GroupInviteNotification] Failed to send notification:', error);
                 }
@@ -2187,7 +2106,7 @@ class Core {
                 }
             }
 
-            log.info(`[GetWorldsByCategory] Loaded ${reqResult.entries?.length || 0} worlds from category ${categoryId}, page ${page}`);
+            log.debug(`[GetWorldsByCategory] Loaded ${reqResult.entries?.length || 0} worlds from category ${categoryId}, page ${page}`);
             return reqResult.entries || [];
         } catch (error) {
             log.error(`[GetWorldsByCategory] Failed to get worlds from category ${categoryId}:`, error);

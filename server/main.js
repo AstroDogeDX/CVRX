@@ -333,10 +333,8 @@ app.on('ready', () => {
         }
     });
 
-    ipcMain.on('notification-click', (event, actionData) => {
+    ipcMain.on('notification-click', () => {
         try {
-            log.info('Notification clicked:', actionData);
-            
             // Bring CVRX window to front when notification is clicked
             if (mainWindow && !mainWindow.isDestroyed()) {
                 mainWindow.show();
@@ -349,7 +347,7 @@ app.on('ready', () => {
 
     ipcMain.on('notification-action', (event, actionType, actionData) => {
         try {
-            log.info('Notification action performed:', { actionType, actionData });
+            log.debug(`Notification action: ${actionType}`);
             
             // Handle specific notification actions
             switch (actionType) {
@@ -374,7 +372,7 @@ app.on('ready', () => {
                         
                         // Open the deep link
                         require('electron').shell.openExternal(deepLink);
-                        log.info(`[NotificationAction] Opened join link: ${deepLink}`);
+                        log.debug('[NotificationAction] Opened join link');
                     }
                     break;
                     
