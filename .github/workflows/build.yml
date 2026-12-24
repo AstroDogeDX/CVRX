@@ -41,7 +41,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-latest
+          # electron-installer-redhat 3.4.0 expects the pre-RPM 4.20 build layout.
+          # https://github.com/electron-userland/electron-installer-redhat/issues/343
+          - os: ubuntu-24.04
             label: linux
             script: make
           - os: windows-latest
