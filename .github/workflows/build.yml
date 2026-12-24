@@ -8,9 +8,8 @@ on:
     tags: ['v*']
   workflow_dispatch:
 
-# action-gh-release needs write access to create the release.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   # On tag pushes, sanity-check the tag matches package.json version so we
@@ -49,57 +48,40 @@ jobs:
           - os: windows-latest
             label: windows
             script: make
-          - os: macos-latest
-            label: macos
-            script: make-mac
-    runs-on: ${{ matrix.os }}
-    steps:
-      - uses: actions/checkout@v4
+    uses: ./.github/workflows/build-platform.yml
+    with:
+      os: ${{ matrix.os }}
+      label: ${{ matrix.label }}
+      script: ${{ matrix.script }}
 
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
+  # Keep macOS out of the required matrix so a queued runner cannot delay the draft.
+  macos:
+    needs: [validate-tag]
+    uses: ./.github/workflows/build-platform.yml
+    with:
+      os: macos-latest
+      label: macos
+      script: make-mac
 
-      - name: Install dependencies
-        run: npm ci
-
-      - name: Build
-        run: npm run ${{ matrix.script }}
-        # To enable code signing later, set these as repository secrets and
-        # uncomment the env block. With them missing, electron-forge skips
-        # signing automatically and produces unsigned (but functional) builds.
-        # env:
-        #   APPLE_ID: ${{ secrets.APPLE_ID }}
-        #   APPLE_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        #   APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-        #   WINDOWS_CERT_PASSWORD: ${{ secrets.WINDOWS_CERT_PASSWORD }}
-
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: cvrx-${{ matrix.label }}
-          path: |
-            out/make/**/*.exe
-            out/make/**/*.dmg
-            out/make/**/*.deb
-            out/make/**/*.rpm
-            out/make/**/*.AppImage
-            out/make/**/*.zip
-          if-no-files-found: error
-          retention-days: 14
-
-  # Only runs on tag pushes — assembles all the matrix artifacts into a
-  # single DRAFT release so you can write the changelog and publish manually.
+  # Only Windows and Linux gate draft creation.
   release:
     needs: [build]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     steps:
-      - name: Download all build artifacts
+      - name: Download Windows build
         uses: actions/download-artifact@v4
         with:
-          path: artifacts
+          name: cvrx-windows
+          path: artifacts/windows
+
+      - name: Download Linux build
+        uses: actions/download-artifact@v4
+        with:
+          name: cvrx-linux
+          path: artifacts/linux
 
       - name: Create draft release
         uses: softprops/action-gh-release@v2
@@ -123,7 +105,29 @@ jobs:
 
             ## Fixes
             -
-          # Flatten everything from all matrix artifacts into the release.
-          # Note: download-artifact@v4 unpacks each artifact into its own
-          # subdir under `artifacts/`, so the glob walks all of them.
+          fail_on_unmatched_files: true
           files: artifacts/**/*
+
+  # If macOS finishes late, keep the original draft notes and publication state.
+  attach-macos:
+    needs: [release, macos]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: cvrx-macos
+          path: artifacts
+      - name: Attach macOS disk image while release is still a draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          draft=$(gh release view "$GITHUB_REF_NAME" --json isDraft --jq .isDraft)
+          if [[ "$draft" != true ]]; then
+            echo "::notice::Release already published. The macOS build remains available as a workflow artifact."
+            exit 0
+          fi
+          shopt -s globstar
+          gh release upload "$GITHUB_REF_NAME" artifacts/**/*.dmg
