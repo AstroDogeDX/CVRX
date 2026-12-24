@@ -784,6 +784,7 @@ class Core {
         return await this.GetContentByCategories(contentType, [{ id: categoryId, apiId: categoryId, isSystem: true }], { order: 'Default', ascending: false });
     }
 
+    // Filtering out content without a name or platforms, same as CCK, because API returns broken/incomplete uploads.
     async GetContentByCategories(contentType, categories, { order, ascending }) {
         const { apiName } = ContentLists[contentType];
         const sortByName = order === 'Name';
@@ -802,7 +803,9 @@ class Core {
 
         const categoryEntries = [...firstPages, ...remainingPages]
             .sort((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category))
-            .flatMap(({ category, entries }) => entries.map(entry => ({ category, entry })));
+            .flatMap(({ category, entries }) => entries
+                .filter(entry => entry.name && entry.platforms.length > 0)
+                .map(entry => ({ category, entry })));
         if (sortByName) categoryEntries.sort((a, b) => a.entry.name.localeCompare(b.entry.name) * (ascending ? 1 : -1));
 
         // Add content to the combined list, avoiding duplicates and adding category info
