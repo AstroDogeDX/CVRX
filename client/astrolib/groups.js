@@ -7,7 +7,7 @@ import { pushToast } from './toasty_notifications.js';
 import { applyTooltips } from './tooltip.js';
 import { createElement } from '../frontend.js';
 import { getCachedImage, setImageSource, friendsData } from './user_content.js';
-import { applyAutoFitFont } from './details_constructor.js';
+import { applyAutoFitFont, createDetailsHeaderStructure, createDetailsSegment } from './details_constructor.js';
 
 // Import shared log function or create local one
 let isPackaged = false;
@@ -273,87 +273,49 @@ export async function showGroupDetails(groupId) {
         }
 
         // ---- SIDEBAR ----
-        sidebar.innerHTML = '';
-
-        // Group image (click to copy group ID)
-        const groupImg = createElement('img', {
-            className: 'group-sidebar-image',
-            src: getCachedImage(group.imageHash),
-        });
-        groupImg.dataset.tooltip = 'Double-click to copy Group ID';
-        groupImg.style.cursor = 'pointer';
-        groupImg.addEventListener('dblclick', async () => {
-            try {
-                await navigator.clipboard.writeText(group.id);
-                pushToast(`Copied Group ID: ${group.id}`, 'confirm');
-            } catch (_err) {
-                pushToast('Failed to copy Group ID', 'error');
-            }
-        });
-        if (group.imageHash) {
-            groupImg.dataset.hash = group.imageHash;
-        }
-        sidebar.appendChild(groupImg);
-
-        // Group name
-        const groupName = createElement('h2', {
-            className: 'group-sidebar-name',
-            textContent: decodeHtmlEntities(group.name),
-        });
-        sidebar.appendChild(groupName);
-
-        // Info rows
-        const infoRows = createElement('div', { className: 'group-sidebar-info' });
+        const { thumbnail, entityName, segmentsContainer } = createDetailsHeaderStructure(group, group.id, sidebar);
+        thumbnail.src = getCachedImage(group.imageHash);
+        thumbnail.dataset.tooltip = 'Double-click to copy Group ID';
+        entityName.title = entityName.textContent;
 
         if (group.owner) {
-            const ownerRow = createElement('div', { className: 'group-sidebar-row' });
-            ownerRow.dataset.tooltip = `Owner: ${decodeHtmlEntities(group.owner.name)}`;
-            const ownerImg = createElement('img', {
-                className: 'group-sidebar-row-image',
-                src: getCachedImage(group.owner.imageHash),
+            const owner = createDetailsSegment({
+                iconType: 'image',
+                iconHash: group.owner.imageHash,
+                text: group.owner.name || 'Unknown Owner',
+                tooltip: 'Group Owner',
+                clickable: !!group.owner.id,
+                onClick: () => ShowDetailsWrapper(DetailsType.User, group.owner.id),
             });
-            if (group.owner.imageHash) {
-                ownerImg.dataset.hash = group.owner.imageHash;
-            }
-            const ownerName = createElement('span', { textContent: decodeHtmlEntities(group.owner.name) });
-            ownerRow.append(ownerImg, ownerName);
-            ownerRow.style.cursor = 'pointer';
-            ownerRow.addEventListener('click', () => {
-                if (ShowDetailsWrapper && DetailsType) {
-                    ShowDetailsWrapper(DetailsType.User, group.owner.id);
-                }
-            });
-            infoRows.appendChild(ownerRow);
+            owner.classList.add('group-details-owner-segment');
+            owner.querySelector('img').src = getCachedImage(group.owner.imageHash);
+            segmentsContainer.append(owner, createElement('div', { className: 'details-separator-line' }));
         }
 
-        const memberRow = createElement('div', { className: 'group-sidebar-row' });
-        memberRow.innerHTML = `<span class="material-symbols-outlined">group</span><span>${escapeHtml(group.memberCount || 0)} Members</span>`;
-        infoRows.appendChild(memberRow);
-
+        segmentsContainer.append(createDetailsSegment({
+            icon: 'group',
+            text: `${group.memberCount || 0} Members`,
+        }));
         if (group.tag) {
-            const tagRow = createElement('div', { className: 'group-sidebar-row' });
-            tagRow.innerHTML = `<span class="material-symbols-outlined">sell</span><span>[${apiTextHtml(group.tag)}]</span>`;
-            infoRows.appendChild(tagRow);
+            segmentsContainer.append(createDetailsSegment({ icon: 'sell', text: `[${group.tag}]` }));
         }
-
-        const joinRow = createElement('div', { className: 'group-sidebar-row' });
-        joinRow.innerHTML = `<span class="material-symbols-outlined">lock</span><span>Join: ${apiTextHtml(group.settingPrivacyJoin || 'Unknown')}</span>`;
-        infoRows.appendChild(joinRow);
-
+        segmentsContainer.append(createDetailsSegment({
+            icon: 'lock',
+            text: `Join: ${group.settingPrivacyJoin || 'Unknown'}`,
+        }));
         if (myStatus) {
-            const roleRow = createElement('div', { className: 'group-sidebar-row' });
-            roleRow.innerHTML = `<span class="material-symbols-outlined">${getRoleIcon(myStatus)}</span><span>Your Role: ${apiTextHtml(myStatus)}</span>`;
-            infoRows.appendChild(roleRow);
+            segmentsContainer.append(createDetailsSegment({
+                icon: getRoleIcon(myStatus),
+                text: `Your Role: ${myStatus}`,
+            }));
         }
-
-        sidebar.appendChild(infoRows);
 
         // ---- ACTION BUTTONS ----
-        const actionsDiv = createElement('div', { className: 'group-sidebar-actions' });
+        const actionsDiv = createElement('div', { className: 'group-details-button-container' });
 
         if (myStatus) {
             const featuredBtn = createElement('button', {
-                className: 'group-sidebar-btn group-sidebar-btn-featured',
+                className: 'group-details-action-button',
                 innerHTML: '<span class="material-symbols-outlined">star</span> Set as Featured',
             });
             featuredBtn.addEventListener('click', async () => {
@@ -368,7 +330,7 @@ export async function showGroupDetails(groupId) {
 
             if (myStatus !== 'Owner') {
                 const leaveBtn = createElement('button', {
-                    className: 'group-sidebar-btn group-sidebar-btn-danger',
+                    className: 'group-details-action-button leave-group',
                     innerHTML: '<span class="material-symbols-outlined">logout</span> Leave Group',
                 });
                 leaveBtn.addEventListener('click', async () => {
@@ -387,7 +349,7 @@ export async function showGroupDetails(groupId) {
             const joinType = group.settingPrivacyJoin;
             if (joinType === 'Public') {
                 const joinBtn = createElement('button', {
-                    className: 'group-sidebar-btn group-sidebar-btn-primary',
+                    className: 'group-details-action-button',
                     innerHTML: '<span class="material-symbols-outlined">login</span> Join Group',
                 });
                 joinBtn.addEventListener('click', async () => {
@@ -403,7 +365,7 @@ export async function showGroupDetails(groupId) {
                 actionsDiv.appendChild(joinBtn);
             } else if (joinType === 'Request') {
                 const requestBtn = createElement('button', {
-                    className: 'group-sidebar-btn group-sidebar-btn-primary',
+                    className: 'group-details-action-button',
                     innerHTML: '<span class="material-symbols-outlined">send</span> Request to Join',
                 });
                 requestBtn.addEventListener('click', async () => {

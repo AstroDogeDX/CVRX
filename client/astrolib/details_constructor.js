@@ -263,8 +263,7 @@ function createDetailsSegment(options = {}) {
 }
 
 // Create universal details header structure
-function createDetailsHeaderStructure(entityInfo, entityType, entityId) {
-    const detailsHeader = document.querySelector('.details-header');
+function createDetailsHeaderStructure(entityInfo, entityId, detailsHeader = document.querySelector('.details-header')) {
     
     // Clear existing content
     detailsHeader.innerHTML = '';
@@ -1393,7 +1392,7 @@ async function ShowDetails(entityType, entityId, dependencies) {
             detailsContent.style.display = 'none';
             
             // Create the universal header structure
-            const headerElements = createDetailsHeaderStructure(entityInfo, entityType, entityId);
+            const headerElements = createDetailsHeaderStructure(entityInfo, entityId);
             
             // Update the thumbnail for the avatar image
             headerElements.thumbnail.dataset.hash = entityInfo.imageHash;
@@ -1647,7 +1646,7 @@ async function ShowDetails(entityType, entityId, dependencies) {
             detailsContent.style.display = 'none';
             
             // Create the universal header structure
-            const headerElements = createDetailsHeaderStructure(entityInfo, entityType, entityId);
+            const headerElements = createDetailsHeaderStructure(entityInfo, entityId);
             
             // Update the thumbnail for the prop image
             headerElements.thumbnail.dataset.hash = entityInfo.imageHash;
@@ -1842,7 +1841,7 @@ async function ShowDetails(entityType, entityId, dependencies) {
             detailsContent.style.display = 'none';
             
             // Create the universal header structure
-            const headerElements = createDetailsHeaderStructure(entityInfo, entityType, entityId);
+            const headerElements = createDetailsHeaderStructure(entityInfo, entityId);
             
             // Update the thumbnail for the world image
             headerElements.thumbnail.dataset.hash = entityInfo.imageHash;
@@ -2021,7 +2020,7 @@ async function ShowDetails(entityType, entityId, dependencies) {
             detailsContent.style.display = 'none';
             
             // Create the universal header structure
-            const headerElements = createDetailsHeaderStructure(entityInfo, entityType, entityId);
+            const headerElements = createDetailsHeaderStructure(entityInfo, entityId);
             
             // Clean the entity name by removing the instance ID portion
             let cleanName = entityInfo.name || 'Unknown Instance';
