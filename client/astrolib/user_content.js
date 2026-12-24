@@ -1156,101 +1156,6 @@ export function handleWorldsRefresh(ourWorlds) {
     }
 }
 
-// Function to handle worlds by category refresh
-// NOTE: This is primarily for manual category refreshes now, since main loading uses handleWorldsRefresh
-export function handleWorldsByCategoryRefresh(categoryId, worlds) {
-    log(`[On] Worlds Category Refresh for ${categoryId} (manual refresh)`);
-    log(worlds);
-
-    // Store worlds data globally for category filtering
-    worlds.forEach(world => {
-        worldsData[world.id] = world;
-    });
-
-    log(`Loaded ${worlds.length} worlds for category ${categoryId} into worldsData`);
-
-    const worldDisplayNode = document.querySelector('.worlds-wrapper');
-    let docFragment = document.createDocumentFragment();
-
-    for (const world of worlds) {
-        // Use cached image or placeholder
-        const imgSrc = getCachedImage(world.imageHash);
-
-        // Player count indicator for worlds
-        const playerCount = world.playerCount?
-            `<div class="player-count-indicator">
-                <span class="material-symbols-outlined">group</span>${world.playerCount}
-            </div>` : '';
-
-        // Create card similar to search and friends layout
-        const worldNode = createElement('div', {
-            className: 'worlds-wrapper--worlds-node card-node',
-            innerHTML: `
-                ${playerCount}
-                <div class="thumbnail-container">
-                    <img src="${imgSrc}" data-hash="${world.imageHash}" class="hidden"/>
-                </div>
-                <div class="card-content">
-                    <p class="card-name">${world.name}</p>
-                    <div class="card-detail">
-                        <span class="material-symbols-outlined">language</span>World
-                    </div>
-                </div>
-            `,
-            onClick: () => ShowDetailsWrapper(DetailsType.World, world.id),
-        });
-
-        // Set placeholder background image and data-hash directly on the container
-        const thumbnailContainer = worldNode.querySelector('.thumbnail-container');
-        setImageSource(thumbnailContainer, world.imageHash, true);
-
-        docFragment.appendChild(worldNode);
-    }
-
-    worldDisplayNode.replaceChildren(docFragment);
-    
-    log(`Created ${worlds.length} world cards for category ${categoryId}`);
-    
-    // Hide loading state and show wrapper
-    const loadingElement = document.querySelector('.worlds-loading');
-    const wrapperElement = document.querySelector('.worlds-wrapper');
-    if (loadingElement) {
-        loadingElement.classList.add('hidden');
-    }
-    if (wrapperElement) {
-        wrapperElement.style.display = '';
-    }
-    
-    // Set loaded attribute and remove loading attribute
-    const displayElement = document.querySelector('#display-worlds');
-    if (displayElement) {
-        displayElement.setAttribute('loaded-worlds', '');
-        displayElement.removeAttribute('loading-worlds');
-    }
-    
-    // Apply text filter if there's any text in the filter input
-    const filterText = document.querySelector('#worlds-filter').value.toLowerCase();
-    if (filterText) {
-        log(`Applying text filter "${filterText}" to ${worlds.length} worlds`);
-        document.querySelectorAll('.worlds-wrapper--worlds-node').forEach(card => {
-            const worldName = card.querySelector('.card-name').textContent.toLowerCase();
-            if (worldName.includes(filterText)) {
-                card.style.display = '';
-                card.classList.remove('filtered-item');
-            } else {
-                card.style.display = 'none';
-                card.classList.add('filtered-item');
-            }
-        });
-    } else {
-        // Show all worlds if no text filter
-        document.querySelectorAll('.worlds-wrapper--worlds-node').forEach(card => {
-            card.style.display = '';
-            card.classList.remove('filtered-item');
-        });
-    }
-}
-
 // Function to initialize worlds page when navigating to it
 export function initializeWorldsPage() {
     const filterInput = document.querySelector('#worlds-filter');
@@ -1529,6 +1434,27 @@ export function handlePropsRefresh(ourProps) {
     if (activeFilterButton) {
         const activeFilter = activeFilterButton.dataset.filter;
         applyPropFilter(activeFilter);
+    }
+}
+
+// Function to handle active user avatars, worlds or props failing to load
+export function handleUserContentFailed(contentType) {
+    log(`[On] Active User Content Failed for ${contentType}`);
+
+    // Hide loading state and show wrapper
+    const loadingElement = document.querySelector(`.${contentType}-loading`);
+    const wrapperElement = document.querySelector(`.${contentType}-wrapper`);
+    if (loadingElement) {
+        loadingElement.classList.add('hidden');
+    }
+    if (wrapperElement) {
+        wrapperElement.style.display = '';
+    }
+
+    // Remove loading attribute
+    const displayElement = document.querySelector(`#display-${contentType}`);
+    if (displayElement) {
+        displayElement.removeAttribute(`loading-${contentType}`);
     }
 }
 

@@ -307,7 +307,6 @@ exports.SetMyProfileBio = async (profileBio) => await PostForm('/users/self', { 
 exports.SetMyProfilePronouns = async (profilePronouns) => await PostForm('/users/self', { ProfilePronouns: profilePronouns });
 
 // Avatars
-exports.GetMyAvatars = async () => await Get('/avatars');
 exports.GetAvatarById = async (avatarId) => await Get(`/avatars/${avatarId}`);
 exports.SetCurrentAvatar = async (avatarId) => await Get(`/avatars/${avatarId}/switchAvatar`);
 exports.GetAvatarShares = async (avatarId) => await Get(`/avatars/${avatarId}/shares`);
@@ -333,7 +332,6 @@ exports.GetWorldPortalById = async (worldId) => await Get(`/portals/world/${worl
 exports.SetWorldAsHome = async (worldId) => await Get(`/worlds/${worldId}/sethome`);
 
 // Spawnables
-exports.GetProps = async () => await Get('/spawnables');
 exports.GetPropById = async (propId) => await Get(`/spawnables/${propId}`);
 exports.GetPropShares = async (propId) => await Get(`/spawnables/${propId}/shares`);
 exports.AddPropShare = async (propId, userId) => await Post(`/spawnables/${propId}/shares/${userId}`, {});
@@ -347,6 +345,10 @@ exports.GetInstancePortalById = async (instanceId) => await Get(`/portals/instan
 // Search
 exports.Search = async (term) => await Get(`/search/${term}`);
 exports.SearchVideoPlayer = async (term) => await Get(`/videoplayer/search/${term}?result=20&order=Title`);
+
+// Content Lists
+exports.GetContentBySystemCategory = async (contentType, categoryId, page, order, sortAscending) => await Get(`/${contentType}/lists/categories/system/${categoryId}?page=${page}&order=${order}&sortAscending=${sortAscending}`, true, 2);
+exports.GetContentByUserCategory = async (contentType, categoryId, page, order, sortAscending) => await Get(`/${contentType}/lists/categories/user/${categoryId}?page=${page}&order=${order}&sortAscending=${sortAscending}`, true, 2);
 
 // Discover
 exports.GetRandomAvatars = async (count = 20) => await Get(`/avatars/lists/random?count=${count}`, true, 2);

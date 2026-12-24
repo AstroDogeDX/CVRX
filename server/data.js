@@ -30,16 +30,30 @@ const PublicContentType = Object.freeze({
     PROPS: 'props',
 });
 
-// const AvatarCategories = Object.freeze({
-//     Public: 'avtrpublic',
-//     Shared: 'avtrshared',
-//     Mine: 'avtrmine',
-// });
+const ContentLists = Object.freeze({
+    [PublicContentType.AVATARS]: {
+        apiName: 'avatars',
+        systemCategories: { avtrmine: 'my', avtrshared: 'shared' },
+        userCategoryPrefix: 'avatars_',
+        sortByName: true,
+    },
+    [PublicContentType.PROPS]: {
+        apiName: 'spawnables',
+        systemCategories: { propmine: 'my', propshared: 'shared' },
+        userCategoryPrefix: 'props_',
+        sortByName: true,
+    },
+    [PublicContentType.WORLDS]: {
+        apiName: 'worlds',
+        systemCategories: { wrldmine: 'my' },
+        userCategoryPrefix: 'worlds_',
+        sortByName: false,
+    },
+});
 
-// const PropCategories = Object.freeze({
-//     Mine: 'propmine',
-//     Shared: 'propshared',
-// });
+// The v2 list endpoints are paginated, so we request multiple pages at once up until we've requested all pages.
+// This is because the filtering for a category is done locally (same behavior as CCK4 browser tab).
+const MaxConcurrentListRequests = 6;
 
 const WorldCategories = Object.freeze({
     ActiveInstances: 'wrldactive',
@@ -244,7 +258,6 @@ class Core {
         // Setup on events for IPC
         ipcMain.on('refresh-user-stats', (_event) => this.RefreshFriendRequests());
         ipcMain.on('refresh-friend-requests', (_event) => this.RefreshFriendRequests());
-        // ipcMain.on('refresh-worlds-category', (_event, worldCategoryId) => this.UpdateWorldsByCategory(worldCategoryId));
         ipcMain.handle('refresh-instances', async (_event, fromButton) => await this.RefreshInstancesManual(fromButton));
 
         // Active user
@@ -280,7 +293,8 @@ class Core {
         ipcMain.handle('join-instance', async (_event, instanceId) => await CVRHttp.JoinInstance(instanceId));
         ipcMain.handle('get-avatar-by-id', async (_event, avatarId) => await this.GetAvatarById(avatarId));
         ipcMain.handle('get-prop-by-id', async (_event, propId) => await this.GetPropById(propId));
-        ipcMain.handle('get-props', async (_event) => await CVRHttp.GetProps());
+        ipcMain.handle('get-avatars-by-category', async (_event, categoryId) => await this.GetContentBySystemCategory(PublicContentType.AVATARS, categoryId));
+        ipcMain.handle('get-props-by-category', async (_event, categoryId) => await this.GetContentBySystemCategory(PublicContentType.PROPS, categoryId));
         ipcMain.handle('search', async (_event, term) => await this.Search(term));
 
         // Avatar
@@ -727,96 +741,83 @@ class Core {
     }
 
     async GetOurUserAvatars() {
-        const ourAvatars = await CVRHttp.GetMyAvatars();
-        // const ourAvatars = (await CVRHttp.GetMyAvatars()).filter(av => av.categories.includes(AvatarCategories.Mine));
-        // ourAvatars = [{
-        //     description: '',
-        //     authorGuid: '3a1661f1-3eeb-426e-92ec-1b2f08e609b5',
-        //     categories: [ 'avtrmine' ],
-        //     id: 'b81d5892-5119-4f44-b473-7bf4ffda0458',
-        //     name: 'Captain fas',
-        //     imageUrl: 'https://files.abidata.io/user_content/avatars/3a1661f1-3eeb-426e-92ec-1b2f08e609b5.png'
-        // }]
-        for (const ourAvatar of ourAvatars) {
-            if (ourAvatar?.imageUrl) {
-                await LoadImage(ourAvatar.imageUrl, ourAvatar);
-            }
-        }
-        this.SendToRenderer('active-user-avatars-load', ourAvatars);
+        await this.UpdateOurUserContent(PublicContentType.AVATARS, 'active-user-avatars-load');
     }
 
     async GetOurUserProps() {
-        const ourProps = await CVRHttp.GetProps();
-        //const ourProps = (await CVRHttp.GetProps()).filter(av => av.categories.includes(PropCategories.Mine));
-        // ourProps = [{
-        //     description: '',
-        //     authorGuid: '4a1661f1-2eeb-426e-92ec-1b2f08e609b3',
-        //     categories: [ 'propmine' ],
-        //     id: 'dcd50623-9cc8-4c97-9286-25186db03dd9',
-        //     name: 'Cube Seat',
-        //     imageUrl: 'https://files.abidata.io/user_content/spawnables/dcd50623-9cc8-4c97-9286-25186db03dd9/dcd50623-9cc8-4c97-9286-25186db03dd9.png'
-        // }]
-        for (const ourProp of ourProps) {
-            if (ourProp?.imageUrl) {
-                await LoadImage(ourProp.imageUrl, ourProp);
-            }
-        }
-        this.SendToRenderer('active-user-props-load', ourProps);
+        await this.UpdateOurUserContent(PublicContentType.PROPS, 'active-user-props-load');
     }
 
     async GetOurUserWorlds() {
         // Load worlds from all relevant user categories (similar to how avatars and props work)
-        let allWorlds = [];
-        const allWorldsMap = {};
+        await this.UpdateOurUserContent(PublicContentType.WORLDS, 'active-user-worlds-load');
+    }
 
+    async UpdateOurUserContent(contentType, channel) {
         try {
+            await this.UpdateCategories();
 
-            // Get all relevant world categories (Mine + user-created categories)
-            const relevantCategories = [WorldCategories.Mine];
+            const { apiName, systemCategories, userCategoryPrefix, sortByName } = ContentLists[contentType];
+            // Get all relevant categories (Mine + Shared + user-created categories)
+            const categories = [
+                ...Object.entries(systemCategories).map(([id, apiId]) => ({ id, apiId, isSystem: true })),
+                // Add user-created categories (those starting with 'avatars_', 'props_' or 'worlds_')
+                ...this.categories[apiName]
+                    .filter(category => category.id.startsWith(userCategoryPrefix))
+                    .map(({ id }) => ({ id, apiId: id, isSystem: false })),
+            ];
 
-            if (this.categories && this.categories.worlds) {
-                // Add user-created world categories (those starting with 'worlds_')
-                const userCategories = this.categories.worlds
-                    .filter(category => category.id.startsWith('worlds_'))
-                    .map(category => category.id);
-                relevantCategories.push(...userCategories);
+            const content = await this.GetContentByCategories(contentType, categories, true);
+            if (sortByName) content.sort((a, b) => a.name.localeCompare(b.name));
+
+            log.info(`[UpdateOurUserContent] Loaded ${content.length} ${contentType} from ${categories.length} categories`);
+            this.SendToRenderer(channel, content);
+        }
+        catch (error) {
+            log.error(`[UpdateOurUserContent] Failed to load ${contentType}`, error);
+            this.SendToRenderer('active-user-content-failed', contentType);
+            this.SendToRenderer('notification', `Failed to load your ${contentType}, try refreshing.`, ToastTypes.BAD);
+        }
+    }
+
+    async GetContentBySystemCategory(contentType, categoryId) {
+        return await this.GetContentByCategories(contentType, [{ id: categoryId, apiId: categoryId, isSystem: true }], false);
+    }
+
+    async GetContentByCategories(contentType, categories, sortAscending) {
+        const { apiName } = ContentLists[contentType];
+        const fetchPage = async ({ category, page }) => {
+            const getCategory = category.isSystem ? CVRHttp.GetContentBySystemCategory : CVRHttp.GetContentByUserCategory;
+            return { category, ...await getCategory(apiName, category.apiId, page, 'Default', sortAscending) };
+        };
+
+        // Load content from each relevant category
+        const firstPages = await Utils.MapWithLimit(categories.map(category => ({ category, page: 0 })), MaxConcurrentListRequests, fetchPage);
+        // Use the total pages, so we can load the rest if more pages are available
+        const remainingRequests = firstPages.flatMap(({ category, totalPages }) =>
+            Array.from({ length: Math.max(totalPages - 1, 0) }, (_, index) => ({ category, page: index + 1 })));
+        const remainingPages = await Utils.MapWithLimit(remainingRequests, MaxConcurrentListRequests, fetchPage);
+
+        const pages = [...firstPages, ...remainingPages]
+            .sort((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category));
+
+        // Add content to the combined list, avoiding duplicates and adding category info
+        const content = new Map();
+        for (const { category, entries } of pages) {
+            for (const entry of entries) {
+                if (!content.has(entry.id)) content.set(entry.id, { ...entry, imageUrl: entry.image, categories: [] });
+                const entryCategories = content.get(entry.id).categories;
+                // Add this category to the categories array of the entry
+                if (!entryCategories.includes(category.id)) entryCategories.push(category.id);
             }
-
-            log.info(`[GetOurUserWorlds] Loading worlds from categories: ${relevantCategories.join(', ')}`);
-
-            // Load worlds from each relevant category
-            for (const categoryId of relevantCategories) {
-                try {
-                    const categoryWorlds = await this.UpdateWorldsByCategory(categoryId);
-
-                    // Add worlds to the combined list, avoiding duplicates and adding category info
-                    for (const world of categoryWorlds) {
-                        if (!allWorldsMap[world.id]) {
-                            allWorldsMap[world.id] = { ...world, categories: [] };
-                        }
-                        // Add this category to the world's categories array
-                        if (!allWorldsMap[world.id].categories.includes(categoryId)) {
-                            allWorldsMap[world.id].categories.push(categoryId);
-                        }
-                    }
-                } catch (error) {
-                    log.error(`[GetOurUserWorlds] Failed to load worlds from category ${categoryId}:`, error);
-                }
-            }
-
-            // Convert to array
-            allWorlds = Object.values(allWorldsMap);
-            log.info(`[GetOurUserWorlds] Loaded ${allWorlds.length} total unique worlds from ${relevantCategories.length} categories`);
-
-        } catch (error) {
-            log.error('[GetOurUserWorlds] Failed to load all user worlds, falling back to Mine category only:', error);
-            // Fallback to just Mine category if the above fails
-            allWorlds = await this.UpdateWorldsByCategory(WorldCategories.Mine);
-            // Ensure categories array exists for fallback
-            allWorlds = allWorlds.map(world => ({ ...world, categories: [WorldCategories.Mine] }));
         }
 
-        this.SendToRenderer('active-user-worlds-load', allWorlds);
+        for (const entry of content.values()) {
+            await LoadImage(entry.imageUrl, entry);
+        }
+
+        // Convert to array
+        return [...content.values()];
     }
 
     async UpdateRecentActivity(updateType, updateInfo) {
@@ -1422,40 +1423,6 @@ class Core {
         const userStats = await CVRHttp.GetUserStats();
         // usersOnline: { overall: 47, public: 14, notConnected: 9, other: 24 }
         this.SendToRenderer('user-stats', userStats);
-    }
-
-    async UpdateWorldsByCategory(categoryId) {
-
-        const sort = 'Default';
-        const direction = 'Ascending';
-
-        const worldEntries = [];
-
-        let activeWorldsTotalPages = 1;
-        for (let page = 0; page < activeWorldsTotalPages; page++) {
-            const reqResult = await CVRHttp.GetWorldsByCategory(categoryId, page, sort, direction);
-            // Update the total pages, so we can iterate multiple times if more pages are available
-            activeWorldsTotalPages = reqResult.totalPages;
-            worldEntries.push(...reqResult.entries);
-        }
-
-        for (const world of worldEntries) {
-            if (world?.imageUrl) {
-                await LoadImage(world.imageUrl, world);
-            }
-        }
-        this.SendToRenderer('worlds-category-requests', categoryId, worldEntries);
-
-        return worldEntries;
-
-        // const worlds = [
-        //     {
-        //         playerCount: 9,
-        //         id: '406acf24-99b1-4119-8883-4fcda4250743',
-        //         name: 'The Purple Fox',
-        //         imageUrl: 'https://files.abidata.io/user_content/worlds/406acf24-99b1-4119-8883-4fcda4250743/406acf24-99b1-4119-8883-4fcda4250743.png',
-        //     },
-        // ];
     }
 
     async ActiveInstancesRefresh() {
