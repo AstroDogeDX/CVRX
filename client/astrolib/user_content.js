@@ -703,12 +703,13 @@ function applyAvatarFilter(filterType) {
         
         let matchesButtonFilter = false;
         
-        // Find the avatar in our avatars data by name
+        // Get the avatar name
         const avatarNameElement = card.querySelector('.card-name');
         const avatarNameText = avatarNameElement.textContent;
         
-        // Find the avatar in our avatars data by name
-        const avatarData = Object.values(avatarsData || {}).find(avatar => avatar.name === avatarNameText);
+        // Find the avatar in our avatars data by id
+        const avatarData = avatarsData[card.dataset.id];
+        card.style.order = avatarData?.categoryPositions?.[filterType] ?? '';
         
         if (avatarData) {
             log(`Avatar: ${avatarNameText}, Categories: ${JSON.stringify(avatarData.categories)}, Filter: ${filterType}`);
@@ -789,6 +790,7 @@ export function handleAvatarsRefresh(ourAvatars) {
         // Set placeholder background image and data-hash directly on the container
         const thumbnailContainer = avatarNode.querySelector('.thumbnail-container');
         setImageSource(thumbnailContainer, ourAvatar.imageHash, true);
+        avatarNode.dataset.id = ourAvatar.id;
 
         // Wire favourite quick-action
         const avatarFavouriteButton = avatarNode.querySelector('.favourite-toggle');
@@ -1017,12 +1019,13 @@ function applyWorldFilter(filterType) {
         
         let matchesButtonFilter = false;
         
-        // Find the world in our worlds data by name
+        // Get the world name
         const worldNameElement = card.querySelector('.card-name');
         const worldNameText = worldNameElement.textContent;
         
-        // Find the world in our worlds data by name
-        const worldData = Object.values(worldsData || {}).find(world => world.name === worldNameText);
+        // Find the world in our worlds data by id
+        const worldData = worldsData[card.dataset.id];
+        card.style.order = worldData?.categoryPositions?.[filterType] ?? '';
         
         if (worldData && worldData.categories && Array.isArray(worldData.categories)) {
             matchesButtonFilter = worldData.categories.includes(filterType);
@@ -1105,6 +1108,7 @@ export function handleWorldsRefresh(ourWorlds) {
         // Set placeholder background image and data-hash directly on the container
         const thumbnailContainer = worldNode.querySelector('.thumbnail-container');
         setImageSource(thumbnailContainer, ourWorld.imageHash, true);
+        worldNode.dataset.id = ourWorld.id;
 
         // Wire favourite quick-action
         const worldFavouriteButton = worldNode.querySelector('.favourite-toggle');
@@ -1316,12 +1320,13 @@ function applyPropFilter(filterType) {
         
         let matchesButtonFilter = false;
         
-        // Find the prop in our props data by name
+        // Get the prop name
         const propNameElement = card.querySelector('.card-name');
         const propNameText = propNameElement.textContent;
         
-        // Find the prop in our props data by name
-        const propData = Object.values(propsData || {}).find(prop => prop.name === propNameText);
+        // Find the prop in our props data by id
+        const propData = propsData[card.dataset.id];
+        card.style.order = propData?.categoryPositions?.[filterType] ?? '';
         
         if (propData && propData.categories && Array.isArray(propData.categories)) {
             matchesButtonFilter = propData.categories.includes(filterType);
@@ -1396,6 +1401,7 @@ export function handlePropsRefresh(ourProps) {
         // Set placeholder background image and data-hash directly on the container
         const thumbnailContainer = propNode.querySelector('.thumbnail-container');
         setImageSource(thumbnailContainer, ourProp.imageHash, true);
+        propNode.dataset.id = ourProp.id;
 
         // Wire favourite quick-action
         const propFavouriteButton = propNode.querySelector('.favourite-toggle');

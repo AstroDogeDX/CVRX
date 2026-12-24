@@ -3746,6 +3746,38 @@ document.querySelector('#props-refresh')?.addEventListener('click', () => {
     window.API.refreshGetActiveUserProps();
 });
 
+document.querySelectorAll('.content-sort').forEach(async (container) => {
+    const contentType = container.dataset.content;
+    const orderDropdown = container.querySelector('.content-sort-order');
+    const directionButton = container.querySelector('.content-sort-direction');
+    let sort;
+
+    const showSort = (newSort) => {
+        sort = newSort;
+        orderDropdown.value = sort.order;
+        directionButton.textContent = sort.ascending ? 'arrow_upward' : 'arrow_downward';
+        directionButton.dataset.tooltip = sort.ascending ? 'Ascending' : 'Descending';
+    };
+
+    const changeSort = async (newSort) => {
+        const previousSort = sort;
+        showSort(newSort);
+        try {
+            await window.API.updateConfig({ ContentSort: { [contentType]: newSort } });
+            document.querySelector(`#${contentType}-refresh`).click();
+        }
+        catch (error) {
+            showSort(previousSort);
+            pushToast(`Error saving setting: ${error}`, 'error');
+        }
+    };
+
+    orderDropdown.addEventListener('change', () => changeSort({ ...sort, order: orderDropdown.value }));
+    directionButton.addEventListener('click', () => changeSort({ ...sort, ascending: !sort.ascending }));
+
+    showSort((await window.API.getConfig()).ContentSort[contentType]);
+});
+
 // Props and World functions moved to user_content.js module
 
 // Function to handle new content discovery

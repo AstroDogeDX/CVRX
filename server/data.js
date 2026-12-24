@@ -35,19 +35,16 @@ const ContentLists = Object.freeze({
         apiName: 'avatars',
         systemCategories: { avtrmine: 'my', avtrshared: 'shared' },
         userCategoryPrefix: 'avatars_',
-        sortByName: true,
     },
     [PublicContentType.PROPS]: {
         apiName: 'spawnables',
         systemCategories: { propmine: 'my', propshared: 'shared' },
         userCategoryPrefix: 'props_',
-        sortByName: true,
     },
     [PublicContentType.WORLDS]: {
         apiName: 'worlds',
         systemCategories: { wrldmine: 'my' },
         userCategoryPrefix: 'worlds_',
-        sortByName: false,
     },
 });
 
@@ -172,6 +169,7 @@ class Core {
 
         this.friends = {};
         this.categories = {};
+        this.latestContentRequest = {};
 
         this.friendRequests = {};
 
@@ -754,10 +752,11 @@ class Core {
     }
 
     async UpdateOurUserContent(contentType, channel) {
+        const request = this.latestContentRequest[contentType] = Symbol(contentType);
         try {
             await this.UpdateCategories();
 
-            const { apiName, systemCategories, userCategoryPrefix, sortByName } = ContentLists[contentType];
+            const { apiName, systemCategories, userCategoryPrefix } = ContentLists[contentType];
             // Get all relevant categories (Mine + Shared + user-created categories)
             const categories = [
                 ...Object.entries(systemCategories).map(([id, apiId]) => ({ id, apiId, isSystem: true })),
@@ -767,13 +766,14 @@ class Core {
                     .map(({ id }) => ({ id, apiId: id, isSystem: false })),
             ];
 
-            const content = await this.GetContentByCategories(contentType, categories, true);
-            if (sortByName) content.sort((a, b) => a.name.localeCompare(b.name));
+            const content = await this.GetContentByCategories(contentType, categories, Config.GetConfig().ContentSort[contentType]);
+            if (this.latestContentRequest[contentType] !== request) return;
 
             log.info(`[UpdateOurUserContent] Loaded ${content.length} ${contentType} from ${categories.length} categories`);
             this.SendToRenderer(channel, content);
         }
         catch (error) {
+            if (this.latestContentRequest[contentType] !== request) return;
             log.error(`[UpdateOurUserContent] Failed to load ${contentType}`, error);
             this.SendToRenderer('active-user-content-failed', contentType);
             this.SendToRenderer('notification', `Failed to load your ${contentType}, try refreshing.`, ToastTypes.BAD);
@@ -781,14 +781,16 @@ class Core {
     }
 
     async GetContentBySystemCategory(contentType, categoryId) {
-        return await this.GetContentByCategories(contentType, [{ id: categoryId, apiId: categoryId, isSystem: true }], false);
+        return await this.GetContentByCategories(contentType, [{ id: categoryId, apiId: categoryId, isSystem: true }], { order: 'Default', ascending: false });
     }
 
-    async GetContentByCategories(contentType, categories, sortAscending) {
+    async GetContentByCategories(contentType, categories, { order, ascending }) {
         const { apiName } = ContentLists[contentType];
+        const sortByName = order === 'Name';
+        const apiOrder = sortByName ? 'Age' : order;
         const fetchPage = async ({ category, page }) => {
             const getCategory = category.isSystem ? CVRHttp.GetContentBySystemCategory : CVRHttp.GetContentByUserCategory;
-            return { category, ...await getCategory(apiName, category.apiId, page, 'Default', sortAscending) };
+            return { category, ...await getCategory(apiName, category.apiId, page, apiOrder, ascending) };
         };
 
         // Load content from each relevant category
@@ -798,19 +800,21 @@ class Core {
             Array.from({ length: Math.max(totalPages - 1, 0) }, (_, index) => ({ category, page: index + 1 })));
         const remainingPages = await Utils.MapWithLimit(remainingRequests, MaxConcurrentListRequests, fetchPage);
 
-        const pages = [...firstPages, ...remainingPages]
-            .sort((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category));
+        const categoryEntries = [...firstPages, ...remainingPages]
+            .sort((a, b) => categories.indexOf(a.category) - categories.indexOf(b.category))
+            .flatMap(({ category, entries }) => entries.map(entry => ({ category, entry })));
+        if (sortByName) categoryEntries.sort((a, b) => a.entry.name.localeCompare(b.entry.name) * (ascending ? 1 : -1));
 
         // Add content to the combined list, avoiding duplicates and adding category info
         const content = new Map();
-        for (const { category, entries } of pages) {
-            for (const entry of entries) {
-                if (!content.has(entry.id)) content.set(entry.id, { ...entry, imageUrl: entry.image, categories: [] });
-                const entryCategories = content.get(entry.id).categories;
-                // Add this category to the categories array of the entry
-                if (!entryCategories.includes(category.id)) entryCategories.push(category.id);
-            }
-        }
+        categoryEntries.forEach(({ category, entry }, position) => {
+            if (!content.has(entry.id)) content.set(entry.id, { ...entry, imageUrl: entry.image, categories: [], categoryPositions: {} });
+            const { categories: entryCategories, categoryPositions } = content.get(entry.id);
+            // Add this category to the categories array of the entry
+            if (entryCategories.includes(category.id)) return;
+            entryCategories.push(category.id);
+            categoryPositions[category.id] = position;
+        });
 
         for (const entry of content.values()) {
             await LoadImage(entry.imageUrl, entry);

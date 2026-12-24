@@ -78,6 +78,11 @@ exports.Load = async () => {
         SuppressPostLoginNotifications: true,
         NotificationVolume: 1.0,
         XSOverlayNotificationsEnabled: true,
+        ContentSort: {
+            avatars: { order: 'Name', ascending: true },
+            props: { order: 'Name', ascending: true },
+            worlds: { order: 'LastUpdated', ascending: true },
+        },
     };
     config = await GetOrCreateJsonFile(ConfigsPath, ConfigFileName, defaultObjectConfig);
     // Migrate old config key if present
@@ -470,6 +475,24 @@ exports.UpdateConfig = async (newConfigSettings) => {
         config.XSOverlayNotificationsEnabled = enabled;
     }
 
+    if (Object.prototype.hasOwnProperty.call(newConfigSettings, 'ContentSort')) {
+        const validOrders = ['Name', 'LastUpdated', 'Age'];
+
+        for (const [contentType, sort] of Object.entries(newConfigSettings.ContentSort)) {
+            if (!Object.prototype.hasOwnProperty.call(config.ContentSort, contentType)) {
+                throw new Error('[UpdateConfig] ContentSort should only have: avatars, props, worlds.');
+            }
+            if (!validOrders.includes(sort.order)) {
+                throw new Error('[UpdateConfig] ContentSort order should be one of: Name, LastUpdated, Age.');
+            }
+            if (typeof sort.ascending !== 'boolean') {
+                throw new Error('[UpdateConfig] ContentSort ascending should be a boolean value.');
+            }
+        }
+
+        config.ContentSort = { ...config.ContentSort, ...newConfigSettings.ContentSort };
+    }
+
     await UpdateJsonFile(FileType.CONFIG);
 
     return exports.GetConfig();
@@ -496,6 +519,7 @@ exports.GetConfig = () => ({
     SuppressPostLoginNotifications: config.SuppressPostLoginNotifications,
     NotificationVolume: config.NotificationVolume,
     XSOverlayNotificationsEnabled: config.XSOverlayNotificationsEnabled,
+    ContentSort: config.ContentSort,
 });
 
 
