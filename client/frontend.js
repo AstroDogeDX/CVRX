@@ -275,9 +275,8 @@ function swapNavPages(page) {
     switch (page) {
         case 'search':
             setInputValueAndFocus('#search-bar', '');
-            hideAllSearchCategories();
+            renderSearchCategories();
             document.querySelector('.search-status').classList.remove('hidden');
-            document.querySelector('.search-no-results').classList.add('hidden');
             document.querySelector('.search-loading').classList.add('hidden');
             break;
         case 'friends':
@@ -1469,9 +1468,92 @@ window.API.onFriendsRefresh((_event, friends, isRefresh) => {
 
 // Friends text filter is now handled by setupFriendsTextFilter in user_content module
 
-// Janky Search
-// -----------------------------
+// Search & Discover
 const searchBar = document.getElementById('search-bar');
+const searchTabs = document.querySelector('.search-tabs');
+// Retain the grids across requests so the shared layout control always targets them.
+const searchCategories = [
+    ['users', 'person', 'Users'],
+    ['avatars', 'emoji_people', 'Avatars'],
+    ['props', 'view_in_ar', 'Props'],
+    ['worlds', 'language', 'Worlds'],
+    ['groups', 'workspaces', 'My Groups'],
+].map(([type, icon, label]) => {
+    const tab = createElement('button', {
+        id: `search-tab-${type}`,
+        className: 'search-tab',
+        innerHTML: `<span class="material-symbols-outlined" aria-hidden="true">${icon}</span>
+                    ${label}<span class="search-tab-count"></span>`,
+    });
+    const grid = createElement('div', {
+        id: `search-panel-${type}`,
+        className: `search-results-grid search-output--${type}`,
+    });
+    tab.type = 'button';
+    tab.setAttribute('role', 'tab');
+    tab.setAttribute('aria-controls', grid.id);
+    grid.setAttribute('role', 'tabpanel');
+    grid.setAttribute('aria-labelledby', tab.id);
+    grid.tabIndex = 0;
+    tab.hidden = grid.hidden = true;
+    tab.addEventListener('click', () => selectSearchCategory(tab));
+    searchTabs.append(tab);
+    searchTabs.parentElement.append(grid);
+    return { type, tab, grid, count: tab.querySelector('.search-tab-count') };
+});
+
+function selectSearchCategory(activeTab) {
+    for (const category of searchCategories) {
+        const { tab, grid } = category;
+        const selected = tab === activeTab;
+        tab.setAttribute('aria-selected', String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+        grid.hidden = !selected;
+        // Hidden panels retain their old scroll position until they have a layout.
+        if (selected && category.resetScroll) {
+            grid.scrollTop = 0;
+            category.resetScroll = false;
+        }
+    }
+}
+
+searchTabs.addEventListener('keydown', event => {
+    const tabs = searchCategories.map(({ tab }) => tab).filter(tab => !tab.hidden);
+    const index = tabs.indexOf(event.target);
+    if (index < 0) return;
+    let next;
+    switch (event.key) {
+        case 'ArrowLeft': next = (index + tabs.length - 1) % tabs.length; break;
+        case 'ArrowRight': next = (index + 1) % tabs.length; break;
+        case 'Home': next = 0; break;
+        case 'End': next = tabs.length - 1; break;
+        default: return;
+    }
+    event.preventDefault();
+    selectSearchCategory(tabs[next]);
+    tabs[next].focus();
+});
+
+function renderSearchCategories(results) {
+    let total = 0;
+    let first;
+    for (const category of searchCategories) {
+        const { type, tab, grid, count } = category;
+        const items = results?.[type] ?? [];
+        grid.replaceChildren(...items);
+        category.resetScroll = true;
+        tab.hidden = items.length === 0;
+        count.textContent = items.length;
+        if (items.length) first ??= tab;
+        total += items.length;
+    }
+    searchTabs.hidden = !first;
+    selectSearchCategory(first);
+    // An omitted result set means the page was cleared or a request is loading.
+    document.querySelector('.search-no-results').classList.toggle('hidden', !results || total > 0);
+    return total;
+}
+
 searchBar.addEventListener('keypress', async (event) => {
     const searchTerm = searchBar.value;
 
@@ -1510,9 +1592,8 @@ searchBar.addEventListener('keypress', async (event) => {
         try {
             // Show loading state
             document.querySelector('.search-status').classList.add('hidden');
-            document.querySelector('.search-no-results').classList.add('hidden');
             document.querySelector('.search-loading').classList.remove('hidden');
-            hideAllSearchCategories();
+            renderSearchCategories();
 
             if (prefix === 'g+') {
                 // Groups use their own overlay
@@ -1548,17 +1629,15 @@ searchBar.addEventListener('keypress', async (event) => {
 
     if (!searchTerm || searchTerm.length < 3) {
         document.querySelector('.search-status').classList.remove('hidden');
-        document.querySelector('.search-no-results').classList.add('hidden');
         document.querySelector('.search-loading').classList.add('hidden');
-        hideAllSearchCategories();
+        renderSearchCategories();
         return;
     }
 
     // Show loading state
     document.querySelector('.search-status').classList.add('hidden');
-    document.querySelector('.search-no-results').classList.add('hidden');
     document.querySelector('.search-loading').classList.remove('hidden');
-    hideAllSearchCategories();
+    renderSearchCategories();
 
     // Disable the search while we're fetching and populating the results
     searchBar.disabled = true;
@@ -1578,12 +1657,6 @@ searchBar.addEventListener('keypress', async (event) => {
         //     imageUrl: 'https://files.abidata.io/user_content/spawnables/5cb59af7-2d39-4ad4-9650-437d38ebd09d/5cb59af7-2d39-4ad4-9650-437d38ebd09d.png',
         //     imageHash: '0ad531a3b6934292ecb5da1762b3f54ce09cc1b4'
         // }];
-
-        const searchOutputUsers = document.querySelector('.search-output--users');
-        const searchOutputWorlds = document.querySelector('.search-output--worlds');
-        const searchOutputAvatars = document.querySelector('.search-output--avatars');
-        const searchOutputProps = document.querySelector('.search-output--props');
-        const searchOutputGroups = document.querySelector('.search-output--groups');
 
         const userResults = [];
         const worldsResults = [];
@@ -1782,39 +1855,10 @@ searchBar.addEventListener('keypress', async (event) => {
             log('Failed to search groups locally');
         }
 
-        // Replace previous search results with the new ones
-        searchOutputUsers.replaceChildren(...userResults);
-        searchOutputWorlds.replaceChildren(...worldsResults);
-        searchOutputAvatars.replaceChildren(...avatarResults);
-        searchOutputProps.replaceChildren(...propsResults);
-        searchOutputGroups.replaceChildren(...groupResults);
-
-        // Show/hide categories based on results and uncollapse them
-        toggleCategoryVisibility('.users-category', userResults.length > 0);
-        toggleCategoryVisibility('.worlds-category', worldsResults.length > 0);
-        toggleCategoryVisibility('.avatars-category', avatarResults.length > 0);
-        toggleCategoryVisibility('.props-category', propsResults.length > 0);
-        toggleCategoryVisibility('.groups-category', groupResults.length > 0);
-
-        // Uncollapse all visible categories after search
-        document.querySelectorAll('.search-output-category:not(.empty)').forEach(category => {
-            category.classList.remove('collapsed');
+        renderSearchCategories({
+            users: userResults, avatars: avatarResults, props: propsResults,
+            worlds: worldsResults, groups: groupResults,
         });
-
-        // Add category counts to headers
-        updateCategoryCount('.users-category', userResults.length);
-        updateCategoryCount('.worlds-category', worldsResults.length);
-        updateCategoryCount('.avatars-category', avatarResults.length);
-        updateCategoryCount('.props-category', propsResults.length);
-        updateCategoryCount('.groups-category', groupResults.length);
-
-        // Show "no results" message if no results found
-        const totalResults = userResults.length + worldsResults.length + avatarResults.length + propsResults.length + groupResults.length;
-        if (totalResults === 0) {
-            document.querySelector('.search-no-results').classList.remove('hidden');
-        } else {
-            document.querySelector('.search-no-results').classList.add('hidden');
-        }
     } catch (error) {
         pushToast('Error performing search', 'error');
     } finally {
@@ -1825,34 +1869,6 @@ searchBar.addEventListener('keypress', async (event) => {
     }
 });
 
-// Helper function to toggle category visibility
-function toggleCategoryVisibility(categorySelector, isVisible) {
-    const category = document.querySelector(categorySelector);
-    if (isVisible) {
-        category.classList.remove('empty');
-    } else {
-        category.classList.add('empty');
-        category.classList.remove('collapsed');
-    }
-}
-
-// Function to update category headers with result counts
-function updateCategoryCount(categorySelector, count) {
-    if (count > 0) {
-        const categoryTitle = document.querySelector(`${categorySelector} h3 .category-title`);
-        const existingCount = categoryTitle.querySelector('.category-count');
-
-        if (existingCount) {
-            existingCount.textContent = `\u00A0\u00A0(${count})`;
-        } else {
-            const countSpan = document.createElement('span');
-            countSpan.className = 'category-count';
-            countSpan.textContent = `\u00A0\u00A0(${count})`;
-            categoryTitle.appendChild(countSpan);
-        }
-    }
-}
-
 // Function to handle random content discovery
 async function handleRandomDiscovery() {
     const searchBar = document.getElementById('search-bar');
@@ -1860,9 +1876,8 @@ async function handleRandomDiscovery() {
     
     // Show loading state
     document.querySelector('.search-status').classList.add('hidden');
-    document.querySelector('.search-no-results').classList.add('hidden');
     document.querySelector('.search-loading').classList.remove('hidden');
-    hideAllSearchCategories();
+    renderSearchCategories();
 
     // Disable the button and search bar while fetching
     randomButton.disabled = true;
@@ -1879,13 +1894,6 @@ async function handleRandomDiscovery() {
         log('Random content fetched!');
         log({ avatars: randomAvatars, worlds: randomWorlds, props: randomProps });
 
-        // Get search output containers
-        const searchOutputUsers = document.querySelector('.search-output--users');
-        const searchOutputWorlds = document.querySelector('.search-output--worlds');
-        const searchOutputAvatars = document.querySelector('.search-output--avatars');
-        const searchOutputProps = document.querySelector('.search-output--props');
-
-        const userResults = []; // No random users available
         const worldsResults = [];
         const avatarResults = [];
         const propsResults = [];
@@ -2008,39 +2016,8 @@ async function handleRandomDiscovery() {
             propsResults.push(searchResult);
         }
 
-        // Replace previous search results with the random results
-        searchOutputUsers.replaceChildren(...userResults);
-        searchOutputWorlds.replaceChildren(...worldsResults);
-        searchOutputAvatars.replaceChildren(...avatarResults);
-        searchOutputProps.replaceChildren(...propsResults);
-
-        // Show/hide categories based on results and uncollapse them
-        toggleCategoryVisibility('.users-category', userResults.length > 0);
-        toggleCategoryVisibility('.worlds-category', worldsResults.length > 0);
-        toggleCategoryVisibility('.avatars-category', avatarResults.length > 0);
-        toggleCategoryVisibility('.props-category', propsResults.length > 0);
-
-        // Uncollapse all visible categories after fetching random content
-        document.querySelectorAll('.search-output-category:not(.empty)').forEach(category => {
-            category.classList.remove('collapsed');
-        });
-
-        // Add category counts to headers
-        updateCategoryCount('.users-category', userResults.length);
-        updateCategoryCount('.worlds-category', worldsResults.length);
-        updateCategoryCount('.avatars-category', avatarResults.length);
-        updateCategoryCount('.props-category', propsResults.length);
-
-        // Clear the search bar to indicate this is random content, not search results
         searchBar.value = '';
-
-        // Show "no results" message if no results found (shouldn't happen for random content)
-        const totalResults = userResults.length + worldsResults.length + avatarResults.length + propsResults.length;
-        if (totalResults === 0) {
-            document.querySelector('.search-no-results').classList.remove('hidden');
-        } else {
-            document.querySelector('.search-no-results').classList.add('hidden');
-        }
+        renderSearchCategories({ avatars: avatarResults, props: propsResults, worlds: worldsResults });
 
         pushToast('Random content loaded!', 'confirm');
     } catch (error) {
@@ -2055,36 +2032,13 @@ async function handleRandomDiscovery() {
     }
 }
 
-// Hide all search categories
-function hideAllSearchCategories() {
-    document.querySelectorAll('.search-output-category').forEach(category => {
-        category.classList.add('empty');
-        category.classList.remove('collapsed');
-
-        // Reset category counts
-        const countSpan = category.querySelector('.category-count');
-        if (countSpan) countSpan.remove();
-    });
-}
-
 // Add input event to handle search status message
 searchBar.addEventListener('input', () => {
     if (searchBar.value.length === 0) {
         document.querySelector('.search-status').classList.remove('hidden');
-        document.querySelector('.search-no-results').classList.add('hidden');
         document.querySelector('.search-loading').classList.add('hidden');
-        hideAllSearchCategories();
+        renderSearchCategories();
     }
-});
-
-// Set up category toggling
-document.querySelectorAll('.search-output-category h3').forEach(header => {
-    header.addEventListener('click', () => {
-        const category = header.closest('.search-output-category');
-        if (!category.classList.contains('empty')) {
-            category.classList.toggle('collapsed');
-        }
-    });
 });
 
 // Set up Random discover button
@@ -3925,22 +3879,14 @@ async function handleNewContentDiscovery() {
     
     // Show loading state
     document.querySelector('.search-status').classList.add('hidden');
-    document.querySelector('.search-no-results').classList.add('hidden');
     document.querySelector('.search-loading').classList.remove('hidden');
-    hideAllSearchCategories();
+    renderSearchCategories();
 
     // Disable the button and search bar while fetching
     newButton.disabled = true;
     searchBar.disabled = true;
 
     try {
-        // Get search output containers
-        const searchOutputUsers = document.querySelector('.search-output--users');
-        const searchOutputWorlds = document.querySelector('.search-output--worlds');
-        const searchOutputAvatars = document.querySelector('.search-output--avatars');
-        const searchOutputProps = document.querySelector('.search-output--props');
-
-        const userResults = []; // No new users available
         const worldsResults = [];
         const avatarResults = [];
         const propsResults = [];
@@ -4079,39 +4025,8 @@ async function handleNewContentDiscovery() {
 
         log(`New content discovery results: Avatars: ${avatarResults.length}, Worlds: ${worldsResults.length}, Props: ${propsResults.length}`);
 
-        // Replace previous search results with the new content results
-        searchOutputUsers.replaceChildren(...userResults);
-        searchOutputWorlds.replaceChildren(...worldsResults);
-        searchOutputAvatars.replaceChildren(...avatarResults);
-        searchOutputProps.replaceChildren(...propsResults);
-
-        // Show/hide categories based on results and uncollapse them
-        toggleCategoryVisibility('.users-category', userResults.length > 0);
-        toggleCategoryVisibility('.worlds-category', worldsResults.length > 0);
-        toggleCategoryVisibility('.avatars-category', avatarResults.length > 0);
-        toggleCategoryVisibility('.props-category', propsResults.length > 0);
-
-        // Uncollapse all visible categories after fetching new content
-        document.querySelectorAll('.search-output-category:not(.empty)').forEach(category => {
-            category.classList.remove('collapsed');
-        });
-
-        // Add category counts to headers
-        updateCategoryCount('.users-category', userResults.length);
-        updateCategoryCount('.worlds-category', worldsResults.length);
-        updateCategoryCount('.avatars-category', avatarResults.length);
-        updateCategoryCount('.props-category', propsResults.length);
-
-        // Clear the search bar to indicate this is discover content, not search results
         searchBar.value = '';
-
-        // Show "no results" message if no results found
-        const totalResults = userResults.length + worldsResults.length + avatarResults.length + propsResults.length;
-        if (totalResults === 0) {
-            document.querySelector('.search-no-results').classList.remove('hidden');
-        } else {
-            document.querySelector('.search-no-results').classList.add('hidden');
-        }
+        const totalResults = renderSearchCategories({ avatars: avatarResults, props: propsResults, worlds: worldsResults });
 
         pushToast(`New content loaded! Found ${totalResults} items.`, 'confirm');
     } catch (error) {
@@ -4133,22 +4048,14 @@ async function handleRecentlyUpdatedDiscovery() {
     
     // Show loading state
     document.querySelector('.search-status').classList.add('hidden');
-    document.querySelector('.search-no-results').classList.add('hidden');
     document.querySelector('.search-loading').classList.remove('hidden');
-    hideAllSearchCategories();
+    renderSearchCategories();
 
     // Disable the button and search bar while fetching
     updatedButton.disabled = true;
     searchBar.disabled = true;
 
     try {
-        // Get search output containers
-        const searchOutputUsers = document.querySelector('.search-output--users');
-        const searchOutputWorlds = document.querySelector('.search-output--worlds');
-        const searchOutputAvatars = document.querySelector('.search-output--avatars');
-        const searchOutputProps = document.querySelector('.search-output--props');
-
-        const userResults = []; // No recently updated users available
         const worldsResults = [];
         const avatarResults = [];
         const propsResults = [];
@@ -4287,39 +4194,8 @@ async function handleRecentlyUpdatedDiscovery() {
 
         log(`Recently updated discovery results: Avatars: ${avatarResults.length}, Worlds: ${worldsResults.length}, Props: ${propsResults.length}`);
 
-        // Replace previous search results with the recently updated content results
-        searchOutputUsers.replaceChildren(...userResults);
-        searchOutputWorlds.replaceChildren(...worldsResults);
-        searchOutputAvatars.replaceChildren(...avatarResults);
-        searchOutputProps.replaceChildren(...propsResults);
-
-        // Show/hide categories based on results and uncollapse them
-        toggleCategoryVisibility('.users-category', userResults.length > 0);
-        toggleCategoryVisibility('.worlds-category', worldsResults.length > 0);
-        toggleCategoryVisibility('.avatars-category', avatarResults.length > 0);
-        toggleCategoryVisibility('.props-category', propsResults.length > 0);
-
-        // Uncollapse all visible categories after fetching recently updated content
-        document.querySelectorAll('.search-output-category:not(.empty)').forEach(category => {
-            category.classList.remove('collapsed');
-        });
-
-        // Add category counts to headers
-        updateCategoryCount('.users-category', userResults.length);
-        updateCategoryCount('.worlds-category', worldsResults.length);
-        updateCategoryCount('.avatars-category', avatarResults.length);
-        updateCategoryCount('.props-category', propsResults.length);
-
-        // Clear the search bar to indicate this is discover content, not search results
         searchBar.value = '';
-
-        // Show "no results" message if no results found
-        const totalResults = userResults.length + worldsResults.length + avatarResults.length + propsResults.length;
-        if (totalResults === 0) {
-            document.querySelector('.search-no-results').classList.remove('hidden');
-        } else {
-            document.querySelector('.search-no-results').classList.add('hidden');
-        }
+        const totalResults = renderSearchCategories({ avatars: avatarResults, props: propsResults, worlds: worldsResults });
 
         pushToast(`Recently updated content loaded! Found ${totalResults} items.`, 'confirm');
     } catch (error) {

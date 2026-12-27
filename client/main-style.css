@@ -1012,73 +1012,85 @@ button {
 
 .search-output {
     grid-area: search-output;
-    overflow-y: auto;
-    border-radius: 5px;
-    padding: 0 5px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    min-width: 0;
 }
 
-.search-output-category {
-    margin-bottom: 15px;
-    opacity: 1;
-    transition: opacity 0.3s ease, max-height 0.3s ease;
-    overflow: hidden;
+.search-tabs:not([hidden]) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 4px;
+    background: var(--color-background-darker);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-large);
 }
 
-.search-output-category.empty {
-    opacity: 0;
-    max-height: 0;
-    margin-bottom: 0;
-}
-
-.search-output h3 {
-    border-bottom: thin solid rgba(255, 255, 255, 0.2);
-    margin-bottom: 10px;
-    padding-bottom: 5px;
-    font-size: 18px;
-    color: rgba(255, 255, 255, 0.9);
+.search-tab:not([hidden]) {
     display: flex;
     align-items: center;
-    cursor: pointer;
-    justify-content: space-between;
-    user-select: none;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 12px;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-medium);
+    transition: background-color 150ms, color 150ms;
 }
 
-.search-output h3 .category-title {
-    display: flex;
-    align-items: center;
+.search-tab .material-symbols-outlined {
+    font-size: 19px;
+    color: inherit;
 }
 
-.search-output h3 .material-symbols-outlined {
-    margin-right: 5px;
-    font-size: 20px;
+.search-tab:hover {
+    background: var(--color-background-hover);
+    color: var(--color-text-primary);
 }
 
-.search-output h3 .toggle-indicator {
-    font-size: 20px;
-    transition: transform 0.2s ease;
-    opacity: 0.7;
+.search-tab[aria-selected="true"] {
+    background: rgba(var(--color-accent-rgb), 0.22);
+    border-color: var(--color-accent);
+    color: var(--color-text-primary);
 }
 
-.search-output-category.collapsed h3 .toggle-indicator {
-    transform: rotate(-90deg);
+.search-tab-count {
+    min-width: 22px;
+    padding: 2px 6px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.1);
+    color: inherit;
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
 }
 
-.search-output-category.collapsed .search-results-grid {
-    max-height: 0;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    opacity: 0;
+.search-tab[aria-selected="true"] .search-tab-count {
+    background: var(--color-accent-hover);
+}
+
+.search-tab:focus-visible,
+.search-results-grid:focus-visible {
+    outline: 2px solid var(--color-accent);
+    outline-offset: -2px;
 }
 
 .search-results-grid {
-    transition: max-height 0.3s ease, opacity 0.2s ease, margin 0.3s ease;
-    opacity: 1;
-    overflow: hidden;
-    display: grid;
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    align-content: start;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: 15px;
-    padding: 10px 0 20px 0;
+    padding: 10px 5px;
+}
+
+.search-results-grid:not([hidden]) {
+    display: grid;
+    animation: searchResultsAppear 140ms ease-out;
 }
 
 .search-output--node {
@@ -1091,7 +1103,6 @@ button {
     transition: transform 0.2s ease, box-shadow 0.2s ease;
     display: flex;
     flex-direction: column;
-    animation: searchResultsAppear 0.3s ease forwards;
     overflow: hidden;
     background-color: var(--entry-background, rgba(40, 40, 40, 0.7));
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
@@ -1327,14 +1338,8 @@ button {
 }
 
 @keyframes searchResultsAppear {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+    from { opacity: 0.65; }
+    to { opacity: 1; }
 }
 
 @keyframes rotate {
@@ -3976,12 +3981,6 @@ button {
 #prompt-cancel:hover {
     background: var(--color-background-lighter);
     border-color: var(--color-border-hover);
-}
-
-.search-output h3 .category-count {
-    font-size: 14px;
-    opacity: 0.7;
-    font-weight: normal;
 }
 
 .search-output--worlds .world-tag {
