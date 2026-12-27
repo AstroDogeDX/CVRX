@@ -1142,11 +1142,6 @@ button {
     pointer-events: none;
 }
 
-/* We don't need these styles for img tags anymore */
-.search-output--node img.hidden {
-    display: none;
-}
-
 .search-result-content {
     padding: 15px;
     display: flex;

@@ -1541,6 +1541,11 @@ function renderSearchCategories(results) {
         const { type, tab, grid, count } = category;
         const items = results?.[type] ?? [];
         grid.replaceChildren(...items);
+        // Image events can arrive while typed search awaits group lookups.
+        // Check the cache at insertion and keep the hash for later updates.
+        for (const thumbnail of grid.querySelectorAll('.thumbnail-container[data-hash]')) {
+            setImageSource(thumbnail, thumbnail.dataset.hash, true);
+        }
         category.resetScroll = true;
         tab.hidden = items.length === 0;
         count.textContent = items.length;
@@ -1744,9 +1749,7 @@ searchBar.addEventListener('keypress', async (event) => {
             let searchResult = createElement('div', {
                 className: 'search-output--node',
                 innerHTML: `
-                    <div class="thumbnail-container">
-                        <img src="img/ui/placeholder.png" data-hash="${escapeHtml(result.imageHash)}" class="hidden"/>
-                    </div>
+                    <div class="thumbnail-container" data-hash="${escapeHtml(result.imageHash)}"></div>
                     <div class="search-result-content">
                         <p class="search-result-name">${apiTextHtml(result.name)}</p>
                         <p class="search-result-type">${apiTextHtml(result.type)}</p>
@@ -1755,14 +1758,6 @@ searchBar.addEventListener('keypress', async (event) => {
                     </div>
                 `,
             });
-
-            // Set placeholder background image
-            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-            thumbnailContainer.style.backgroundImage = 'url(\'img/ui/placeholder.png\')';
-            thumbnailContainer.style.backgroundSize = 'cover';
-
-            // Store the image hash for later loading
-            thumbnailContainer.dataset.hash = result.imageHash;
 
             switch (result.type) {
                 case 'user':
@@ -1805,9 +1800,7 @@ searchBar.addEventListener('keypress', async (event) => {
                 const groupNode = createElement('div', {
                     className: 'search-output--node',
                     innerHTML: `
-                        <div class="thumbnail-container">
-                            <img src="img/ui/placeholder.png" data-hash="${escapeHtml(group.imageHash || '')}" class="hidden"/>
-                        </div>
+                        <div class="thumbnail-container" data-hash="${escapeHtml(group.imageHash || '')}"></div>
                         <div class="search-result-content">
                             <p class="search-result-name">${apiTextHtml(group.name)}</p>
                             <p class="search-result-type">group</p>
@@ -1820,13 +1813,6 @@ searchBar.addEventListener('keypress', async (event) => {
                         </div>
                     `,
                 });
-
-                const thumbnailContainer = groupNode.querySelector('.thumbnail-container');
-                thumbnailContainer.style.backgroundImage = 'url(\'img/ui/placeholder.png\')';
-                thumbnailContainer.style.backgroundSize = 'cover';
-                if (group.imageHash) {
-                    thumbnailContainer.dataset.hash = group.imageHash;
-                }
 
                 groupNode.onclick = () => showGroupDetails(group.id);
                 groupResults.push(groupNode);
@@ -1912,9 +1898,7 @@ async function handleRandomDiscovery() {
             let searchResult = createElement('div', {
                 className: 'search-output--node',
                 innerHTML: `
-                    <div class="thumbnail-container">
-                        <img src="img/ui/placeholder.png" data-hash="${escapeHtml(avatar.imageHash)}" class="hidden"/>
-                    </div>
+                    <div class="thumbnail-container" data-hash="${escapeHtml(avatar.imageHash)}"></div>
                     <div class="search-result-content">
                         <p class="search-result-name">${apiTextHtml(avatar.name)}</p>
                         <p class="search-result-type">avatar</p>
@@ -1923,13 +1907,6 @@ async function handleRandomDiscovery() {
                 `,
                 onClick: () => ShowDetailsWrapper(DetailsType.Avatar, avatar.id),
             });
-
-            // Set background image - use cached image if available, otherwise placeholder
-            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-            const cachedImage = getCachedImage(avatar.imageHash);
-            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-            thumbnailContainer.style.backgroundSize = 'cover';
-            thumbnailContainer.dataset.hash = avatar.imageHash;
 
             avatarResults.push(searchResult);
         }
@@ -1958,9 +1935,7 @@ async function handleRandomDiscovery() {
             let searchResult = createElement('div', {
                 className: 'search-output--node',
                 innerHTML: `
-                    <div class="thumbnail-container">
-                        <img src="img/ui/placeholder.png" data-hash="${escapeHtml(world.imageHash)}" class="hidden"/>
-                    </div>
+                    <div class="thumbnail-container" data-hash="${escapeHtml(world.imageHash)}"></div>
                     <div class="search-result-content">
                         <p class="search-result-name">${apiTextHtml(world.name)}</p>
                         <p class="search-result-type">world</p>
@@ -1969,13 +1944,6 @@ async function handleRandomDiscovery() {
                 `,
                 onClick: () => ShowDetailsWrapper(DetailsType.World, world.id),
             });
-
-            // Set background image - use cached image if available, otherwise placeholder
-            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-            const cachedImage = getCachedImage(world.imageHash);
-            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-            thumbnailContainer.style.backgroundSize = 'cover';
-            thumbnailContainer.dataset.hash = world.imageHash;
 
             worldsResults.push(searchResult);
         }
@@ -1994,9 +1962,7 @@ async function handleRandomDiscovery() {
             let searchResult = createElement('div', {
                 className: 'search-output--node',
                 innerHTML: `
-                    <div class="thumbnail-container">
-                        <img src="img/ui/placeholder.png" data-hash="${escapeHtml(prop.imageHash)}" class="hidden"/>
-                    </div>
+                    <div class="thumbnail-container" data-hash="${escapeHtml(prop.imageHash)}"></div>
                     <div class="search-result-content">
                         <p class="search-result-name">${apiTextHtml(prop.name)}</p>
                         <p class="search-result-type">prop</p>
@@ -2005,13 +1971,6 @@ async function handleRandomDiscovery() {
                 `,
                 onClick: () => ShowDetailsWrapper(DetailsType.Prop, prop.id),
             });
-
-            // Set background image - use cached image if available, otherwise placeholder
-            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-            const cachedImage = getCachedImage(prop.imageHash);
-            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-            thumbnailContainer.style.backgroundSize = 'cover';
-            thumbnailContainer.dataset.hash = prop.imageHash;
 
             propsResults.push(searchResult);
         }
@@ -3917,9 +3876,7 @@ async function handleNewContentDiscovery() {
             let searchResult = createElement('div', {
                 className: 'search-output--node',
                 innerHTML: `
-                    <div class="thumbnail-container">
-                        <img src="img/ui/placeholder.png" data-hash="${escapeHtml(avatar.imageHash)}" class="hidden"/>
-                    </div>
+                    <div class="thumbnail-container" data-hash="${escapeHtml(avatar.imageHash)}"></div>
                     <div class="search-result-content">
                         <p class="search-result-name">${apiTextHtml(avatar.name)}</p>
                         <p class="search-result-type">avatar</p>
@@ -3928,13 +3885,6 @@ async function handleNewContentDiscovery() {
                 `,
                 onClick: () => ShowDetailsWrapper(DetailsType.Avatar, avatar.id),
             });
-
-            // Set background image - use cached image if available, otherwise placeholder
-            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-            const cachedImage = getCachedImage(avatar.imageHash);
-            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-            thumbnailContainer.style.backgroundSize = 'cover';
-            thumbnailContainer.dataset.hash = avatar.imageHash;
 
             avatarResults.push(searchResult);
         }
@@ -3965,9 +3915,7 @@ async function handleNewContentDiscovery() {
             let searchResult = createElement('div', {
                 className: 'search-output--node',
                 innerHTML: `
-                    <div class="thumbnail-container">
-                        <img src="img/ui/placeholder.png" data-hash="${escapeHtml(world.imageHash)}" class="hidden"/>
-                    </div>
+                    <div class="thumbnail-container" data-hash="${escapeHtml(world.imageHash)}"></div>
                     <div class="search-result-content">
                         <p class="search-result-name">${apiTextHtml(world.name)}</p>
                         <p class="search-result-type">world</p>
@@ -3976,13 +3924,6 @@ async function handleNewContentDiscovery() {
                 `,
                 onClick: () => ShowDetailsWrapper(DetailsType.World, world.id),
             });
-
-            // Set background image - use cached image if available, otherwise placeholder
-            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-            const cachedImage = getCachedImage(world.imageHash);
-            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-            thumbnailContainer.style.backgroundSize = 'cover';
-            thumbnailContainer.dataset.hash = world.imageHash;
 
             worldsResults.push(searchResult);
         }
@@ -4001,9 +3942,7 @@ async function handleNewContentDiscovery() {
             let searchResult = createElement('div', {
                 className: 'search-output--node',
                 innerHTML: `
-                    <div class="thumbnail-container">
-                        <img src="img/ui/placeholder.png" data-hash="${escapeHtml(prop.imageHash)}" class="hidden"/>
-                    </div>
+                    <div class="thumbnail-container" data-hash="${escapeHtml(prop.imageHash)}"></div>
                     <div class="search-result-content">
                         <p class="search-result-name">${apiTextHtml(prop.name)}</p>
                         <p class="search-result-type">prop</p>
@@ -4012,13 +3951,6 @@ async function handleNewContentDiscovery() {
                 `,
                 onClick: () => ShowDetailsWrapper(DetailsType.Prop, prop.id),
             });
-
-            // Set background image - use cached image if available, otherwise placeholder
-            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-            const cachedImage = getCachedImage(prop.imageHash);
-            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-            thumbnailContainer.style.backgroundSize = 'cover';
-            thumbnailContainer.dataset.hash = prop.imageHash;
 
             propsResults.push(searchResult);
         }
@@ -4086,9 +4018,7 @@ async function handleRecentlyUpdatedDiscovery() {
             let searchResult = createElement('div', {
                 className: 'search-output--node',
                 innerHTML: `
-                    <div class="thumbnail-container">
-                        <img src="img/ui/placeholder.png" data-hash="${escapeHtml(avatar.imageHash)}" class="hidden"/>
-                    </div>
+                    <div class="thumbnail-container" data-hash="${escapeHtml(avatar.imageHash)}"></div>
                     <div class="search-result-content">
                         <p class="search-result-name">${apiTextHtml(avatar.name)}</p>
                         <p class="search-result-type">avatar</p>
@@ -4097,13 +4027,6 @@ async function handleRecentlyUpdatedDiscovery() {
                 `,
                 onClick: () => ShowDetailsWrapper(DetailsType.Avatar, avatar.id),
             });
-
-            // Set background image - use cached image if available, otherwise placeholder
-            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-            const cachedImage = getCachedImage(avatar.imageHash);
-            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-            thumbnailContainer.style.backgroundSize = 'cover';
-            thumbnailContainer.dataset.hash = avatar.imageHash;
 
             avatarResults.push(searchResult);
         }
@@ -4134,9 +4057,7 @@ async function handleRecentlyUpdatedDiscovery() {
             let searchResult = createElement('div', {
                 className: 'search-output--node',
                 innerHTML: `
-                    <div class="thumbnail-container">
-                        <img src="img/ui/placeholder.png" data-hash="${escapeHtml(world.imageHash)}" class="hidden"/>
-                    </div>
+                    <div class="thumbnail-container" data-hash="${escapeHtml(world.imageHash)}"></div>
                     <div class="search-result-content">
                         <p class="search-result-name">${apiTextHtml(world.name)}</p>
                         <p class="search-result-type">world</p>
@@ -4145,13 +4066,6 @@ async function handleRecentlyUpdatedDiscovery() {
                 `,
                 onClick: () => ShowDetailsWrapper(DetailsType.World, world.id),
             });
-
-            // Set background image - use cached image if available, otherwise placeholder
-            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-            const cachedImage = getCachedImage(world.imageHash);
-            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-            thumbnailContainer.style.backgroundSize = 'cover';
-            thumbnailContainer.dataset.hash = world.imageHash;
 
             worldsResults.push(searchResult);
         }
@@ -4170,9 +4084,7 @@ async function handleRecentlyUpdatedDiscovery() {
             let searchResult = createElement('div', {
                 className: 'search-output--node',
                 innerHTML: `
-                    <div class="thumbnail-container">
-                        <img src="img/ui/placeholder.png" data-hash="${escapeHtml(prop.imageHash)}" class="hidden"/>
-                    </div>
+                    <div class="thumbnail-container" data-hash="${escapeHtml(prop.imageHash)}"></div>
                     <div class="search-result-content">
                         <p class="search-result-name">${apiTextHtml(prop.name)}</p>
                         <p class="search-result-type">prop</p>
@@ -4181,13 +4093,6 @@ async function handleRecentlyUpdatedDiscovery() {
                 `,
                 onClick: () => ShowDetailsWrapper(DetailsType.Prop, prop.id),
             });
-
-            // Set background image - use cached image if available, otherwise placeholder
-            const thumbnailContainer = searchResult.querySelector('.thumbnail-container');
-            const cachedImage = getCachedImage(prop.imageHash);
-            thumbnailContainer.style.backgroundImage = `url('${cachedImage}')`;
-            thumbnailContainer.style.backgroundSize = 'cover';
-            thumbnailContainer.dataset.hash = prop.imageHash;
 
             propsResults.push(searchResult);
         }

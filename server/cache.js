@@ -1,7 +1,6 @@
 const { app, protocol } = require('electron');
 const axios = require('axios');
 const path = require('path');
-const urlLib = require('url');
 const crypto = require('crypto');
 const fs = require('fs');
 
@@ -23,7 +22,12 @@ const MimeByExtension = {
     '.gif': 'image/gif',
 };
 
+// Keep the search card's original hash usable when the detail endpoint
+// supplies a different URL. The file is stored once, under its real URL hash.
+const searchAliases = new Map();
+
 async function GetCachedFilePath(hash) {
+    hash = searchAliases.get(hash) || hash;
     if (!hash) return null;
     for (const ext of KnownImageExtensions) {
         const candidate = path.join(CacheImagesPath, hash + ext);
@@ -83,6 +87,7 @@ exports.RegisterProtocol = () => {
 };
 
 exports.ResetProcessQueue = () => {
+    searchAliases.clear();
     queue = [];
     processing = false;
 };
@@ -118,7 +123,7 @@ function NotifyImageReady(urlObj) {
 }
 
 const MaxConcurrentFetches = 6;
-const fetchingHashes = new Set();
+const fetchingHashes = new Map();
 let activeFetches = 0;
 async function ProcessQueue() {
 
@@ -131,14 +136,11 @@ async function ProcessQueue() {
         // Process Queue if there is stuff in the queue
         while (queue.length > 0) {
             const urlObj = queue.shift();
-            if (fetchingHashes.has(urlObj.hash)) continue;
-
-            fetchingHashes.add(urlObj.hash);
             try {
                 await FetchImage(urlObj);
             }
-            finally {
-                fetchingHashes.delete(urlObj.hash);
+            catch (error) {
+                log.error(`[FetchImage] Failed to load ${urlObj.hash}: ${error.message}`);
             }
         }
     }
@@ -150,70 +152,66 @@ async function ProcessQueue() {
 }
 
 
-async function DownloadImage(url) {
-    try {
-        const response = await axios.get(url, {
-            responseType: 'arraybuffer',
-        });
-
-        if (response.status !== 200) {
-            log.error(`[DownloadImage] Error downloading image from ${url}. Error Status Code: ${response.status}`);
-
-            return null;
+async function FetchImage({ url, hash, resolveMissing }) {
+    if (searchAliases.has(hash)) {
+        if (await GetCachedFilePath(hash)) {
+            NotifyImageReady({ url, hash });
+            return;
         }
-
-        // Check the image format
-        const imageType = response.headers['content-type'];
-        if (!imageType.startsWith('image/')) {
-            log.error(`[DownloadImage] Invalid image format: ${imageType}`);
-        }
-
-        return response.data;
+        searchAliases.delete(hash);
     }
-    catch (error) {
-        log.error(`[DownloadImage] Error downloading image from ${url}. Error: ${error.message}`);
-        return null;
+
+    if (url) {
+        try {
+            await EnsureImage(url, hash);
+            NotifyImageReady({ url, hash });
+            return;
+        }
+        catch (error) {
+            if (!resolveMissing || error.response?.status !== 404) throw error;
+        }
+    }
+
+    const replacement = await resolveMissing?.();
+    if (!replacement || replacement === url) return;
+    const replacementHash = await exports.GetHash(replacement);
+    await EnsureImage(replacement, replacementHash);
+    searchAliases.set(hash, replacementHash);
+    NotifyImageReady({ url: replacement, hash });
+}
+
+// A detail page may request the same file while a search fallback is loading.
+// Both callers need to know when that single write has completed.
+async function EnsureImage(url, hash) {
+    if (fetchingHashes.has(hash)) return fetchingHashes.get(hash);
+    const pending = CacheImage(url, hash);
+    fetchingHashes.set(hash, pending);
+    try {
+        await pending;
+    } finally {
+        fetchingHashes.delete(hash);
     }
 }
 
-async function FetchImage(urlObj) {
+async function CacheImage(url, hash) {
+    let extension = path.extname(new URL(url).pathname).toLowerCase();
+    if (KnownImageExtensions.includes(extension)) {
+        try {
+            await fs.promises.access(path.join(CacheImagesPath, hash + extension), fs.constants.R_OK);
+            return;
+        } catch { /* not cached */ }
+    } else if (await GetCachedFilePath(hash)) return;
 
-    const { url, hash } = urlObj;
-
-    const fileExtension = path.extname(urlLib.parse(url).pathname);
-    const imagePath = path.join(CacheImagesPath, hash + fileExtension);
-
-    // Check if the image is already cached on disk
-    try {
-        await fs.promises.access(imagePath, fs.constants.R_OK);
-        NotifyImageReady(urlObj);
-        return;
+    const response = await axios.get(url, { responseType: 'arraybuffer' });
+    if (response.status !== 200 || !response.data?.length) throw new Error('Empty or unsuccessful image response');
+    const imageType = response.headers['content-type']?.split(';')[0].toLowerCase();
+    if (!KnownImageExtensions.includes(extension)) {
+        extension = KnownImageExtensions.find(ext => MimeByExtension[ext] === imageType);
+        if (!extension) throw new Error(`Unsupported image format: ${imageType}`);
     }
-    catch { /* not cached — fall through to download */ }
-
-    // The image is not cached, let's download it
-    const image = await DownloadImage(url);
-    if (image === null) return;
-
-    try {
-        await fs.promises.mkdir(CacheImagesPath, { recursive: true });
-    }
-    catch (err) {
-        log.error(`[FetchImage] Creating Path for ${imagePath}...`, err);
-    }
-
-    try {
-        await CacheImage(imagePath, image);
-    }
-    catch (err) {
-        log.error(`[FetchImage] Caching image ${CacheImagesPath}...`, err);
-    }
-
-    NotifyImageReady(urlObj);
-}
-
-async function CacheImage(imagePath, image) {
-    await fs.promises.writeFile(imagePath, image);
+    if (imageType?.startsWith('text/')) throw new Error(`Unexpected image response: ${imageType}`);
+    await fs.promises.mkdir(CacheImagesPath, { recursive: true });
+    await fs.promises.writeFile(path.join(CacheImagesPath, hash + extension), response.data);
 }
 
 function BytesToMegabytes(bytesSize) {
@@ -259,6 +257,7 @@ async function CleanCache() {
 }
 
 async function ClearAllCachedImages() {
+    searchAliases.clear();
     log.info('[ClearAllCachedImages] Clearing all cached images...');
     
     try {
@@ -320,12 +319,7 @@ exports.GetCachedImagePath = async (imageUrl) => {
     
     try {
         const hash = await exports.GetHash(imageUrl);
-        const fileExtension = path.extname(urlLib.parse(imageUrl).pathname) || '.png';
-        const imagePath = path.join(CacheImagesPath, hash + fileExtension);
-        
-        // Check if file exists
-        await fs.promises.access(imagePath, fs.constants.R_OK);
-        return imagePath;
+        return await GetCachedFilePath(hash);
     } catch (err) {
         return null; // Image not cached or not accessible
     }

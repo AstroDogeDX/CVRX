@@ -1575,19 +1575,34 @@ class Core {
     }
 
     async Search(term) {
-
-        // term = [{
-        //     type: 'prop',
-        //     id: '5cb59af7-2d39-4ad4-9650-437d38ebd09d',
-        //     name: 'Staff Of Cheese 1/3 Size (Free Grip)',
-        //     imageUrl: 'https://files.abidata.io/user_content/spawnables/5cb59af7-2d39-4ad4-9650-437d38ebd09d/5cb59af7-2d39-4ad4-9650-437d38ebd09d.png'
-        // }];
-
+        const session = this.relationships;
         const searchResults = await CVRHttp.Search(term);
-        for (const searchResult of searchResults) {
-            if (searchResult?.imageUrl) {
-                await LoadImage(searchResult.imageUrl, searchResult);
-            }
+        const detailReaders = new Map([
+            ['avatar', CVRHttp.GetAvatarById],
+            ['prop', CVRHttp.GetPropById],
+            ['world', CVRHttp.GetWorldById],
+            ['user', CVRHttp.GetUserById],
+        ]);
+        const thumbnailUrl = item => item?.imageUrl || (typeof item?.image === 'string' ? item.image : null);
+        for (const result of searchResults) {
+            if (!result) continue;
+            const { type, id } = result;
+            const url = thumbnailUrl(result);
+            const readDetails = detailReaders.get(type);
+            if (!url && !(id && readDetails)) continue;
+
+            // Search can return a stale file URL. Resolve only missing thumbnails
+            // in the existing bounded image queue, without delaying search results.
+            result.imageHash = await cache.GetHash(url || `search:${type}:${id}`);
+            cache.QueueFetchImage({
+                url,
+                hash: result.imageHash,
+                resolveMissing: async () => {
+                    if (!id || !readDetails || session.stopped) return;
+                    const details = await readDetails(id);
+                    if (!session.stopped) return thumbnailUrl(details);
+                },
+            });
         }
         return searchResults;
     }
