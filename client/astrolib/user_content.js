@@ -443,7 +443,6 @@ export function handleFriendsRefresh(friends, isRefresh) {
         let friendCard = createElement('div', {
             className: 'friend-list-node',
             innerHTML: `
-                ${badgeIndicator}
                 <div class="thumbnail-container">
                     <img src="${escapeHtml(friendImgSrc)}" data-hash="${escapeHtml(friend.imageHash)}" class="hidden"/>
                     ${statusIndicator}
@@ -458,6 +457,7 @@ export function handleFriendsRefresh(friends, isRefresh) {
                 </div>
                 <div class="friend-content">
                     <p class="friend-name">${apiTextHtml(friend.name)}</p>
+                    ${badgeIndicator}
                     ${statusDetailsHtml}
                 </div>
             `,
@@ -686,6 +686,18 @@ function handleAvatarFilterClick(filterType, clickedButton) {
     applyAvatarFilter(filterType);
 }
 
+// CSS sibling selectors and keyboard navigation follow DOM order, not CSS order.
+// Move cards only when a category changes their relative positions.
+function orderCategoryCards(cards, data, filterType) {
+    const position = card => data[card.dataset.id]?.categoryPositions?.[filterType];
+    const members = Array.from(cards).filter(card => position(card) != null);
+    if (!members.some((card, i) => i > 0 && position(card) < position(members[i - 1]))) return;
+
+    const grid = members[0].parentElement;
+    members.sort((a, b) => position(a) - position(b));
+    for (const card of members) grid.moveBefore(card, null);
+}
+
 // Function to apply avatar filtering based on selected filter
 function applyAvatarFilter(filterType) {
     const filterText = document.querySelector('#avatars-filter').value.toLowerCase();
@@ -699,7 +711,6 @@ function applyAvatarFilter(filterType) {
         
         // Find the avatar in our avatars data by id
         const avatarData = avatarsData[card.dataset.id];
-        card.style.order = avatarData?.categoryPositions?.[filterType] ?? '';
         
         if (avatarData) {
             if (avatarData.categories && Array.isArray(avatarData.categories)) {
@@ -722,6 +733,7 @@ function applyAvatarFilter(filterType) {
             card.classList.add('filtered-item');
         }
     });
+    orderCategoryCards(avatarCards, avatarsData, filterType);
 }
 
 // Export the filter function so it can be called from event listeners
@@ -999,7 +1011,6 @@ function applyWorldFilter(filterType) {
         
         // Find the world in our worlds data by id
         const worldData = worldsData[card.dataset.id];
-        card.style.order = worldData?.categoryPositions?.[filterType] ?? '';
         
         if (worldData && worldData.categories && Array.isArray(worldData.categories)) {
             matchesButtonFilter = worldData.categories.includes(filterType);
@@ -1019,6 +1030,7 @@ function applyWorldFilter(filterType) {
             card.classList.add('filtered-item');
         }
     });
+    orderCategoryCards(worldCards, worldsData, filterType);
 }
 
 // Export the filter function so it can be called from event listeners
@@ -1057,7 +1069,6 @@ export function handleWorldsRefresh(ourWorlds) {
         const worldNode = createElement('div', {
             className: 'worlds-wrapper--worlds-node card-node',
             innerHTML: `
-                ${playerCount}
                 <div class="thumbnail-container">
                     <img src="${escapeHtml(imgSrc)}" data-hash="${escapeHtml(ourWorld.imageHash)}" class="hidden"/>
                     <div class="card-quick-actions">
@@ -1068,6 +1079,7 @@ export function handleWorldsRefresh(ourWorlds) {
                 </div>
                 <div class="card-content">
                     <p class="card-name">${apiTextHtml(ourWorld.name)}</p>
+                    ${playerCount}
                     <div class="card-detail">
                         <span class="material-symbols-outlined">language</span>World
                     </div>
@@ -1293,7 +1305,6 @@ function applyPropFilter(filterType) {
         
         // Find the prop in our props data by id
         const propData = propsData[card.dataset.id];
-        card.style.order = propData?.categoryPositions?.[filterType] ?? '';
         
         if (propData && propData.categories && Array.isArray(propData.categories)) {
             matchesButtonFilter = propData.categories.includes(filterType);
@@ -1313,6 +1324,7 @@ function applyPropFilter(filterType) {
             card.classList.add('filtered-item');
         }
     });
+    orderCategoryCards(propCards, propsData, filterType);
 }
 
 // Export the filter function so it can be called from event listeners

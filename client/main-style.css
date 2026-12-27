@@ -731,10 +731,6 @@ button {
     transition: all 0.3s ease;
 }
 
-.home-requests-wrapper :is(div):not(.request-node--button-wrapper, .requests-placeholder, .notification-item, .notification-content, .notification-main, .notification-action, .notification-action-buttons, .notification-section, .notification-section-header, .notification-section-body):nth-of-type(odd) {
-    background: rgba(255, 255, 255, 0.05);
-}
-
 .home-requests-wrapper :is(div):not(.request-node--button-wrapper, .requests-placeholder, .notification-section, .notification-section-header, .notification-section-body) {
     transition: all 0.3s ease;
     border: 1px solid transparent;
@@ -779,7 +775,7 @@ button {
 }
 
 .content-search,
-.content-sort-order,
+:is(.content-sort-order, .content-view),
 .content-sort-direction,
 .content-refresh,
 .filter-button,
@@ -790,6 +786,17 @@ button {
     border: 1px solid var(--color-border-light);
     border-radius: var(--radius-medium);
     transition: background-color 150ms, border-color 150ms;
+}
+
+.content-view-controls {
+    grid-area: content-search;
+    display: flex;
+    gap: 5px;
+    min-width: 0;
+}
+
+.content-view-controls .content-search {
+    flex: 1;
 }
 
 .content-search {
@@ -824,13 +831,13 @@ button {
     grid-area: content-sort;
 }
 
-.content-sort-order {
+:is(.content-sort-order, .content-view) {
     padding: 0 10px;
     font-size: 14px;
     cursor: pointer;
 }
 
-.content-sort-order option {
+:is(.content-sort-order, .content-view) option {
     background: #282828;
     color: var(--color-text-primary);
 }
@@ -842,7 +849,7 @@ button {
     font-size: 22px;
 }
 
-.content-sort-order,
+:is(.content-sort-order, .content-view),
 .content-sort-direction {
     height: 100%;
 }
@@ -875,7 +882,7 @@ button {
 }
 
 .content-search:hover,
-:is(.content-sort-order, .content-sort-direction, .content-refresh, .filter-button, .discover-button):enabled:hover {
+:is(.content-sort-order, .content-view, .content-sort-direction, .content-refresh, .filter-button, .discover-button):enabled:hover {
     background-color: var(--color-background-lighter);
     border-color: var(--color-border-hover);
 }
@@ -888,12 +895,12 @@ button {
 }
 
 .content-search:focus-within,
-:is(.content-sort-order, .content-sort-direction, .content-refresh, .filter-button, .discover-button):focus-visible {
+:is(.content-sort-order, .content-view, .content-sort-direction, .content-refresh, .filter-button, .discover-button):focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 1px;
 }
 
-:is(.content-sort-order, .content-sort-direction, .content-refresh, .filter-button, .discover-button):disabled {
+:is(.content-sort-order, .content-view, .content-sort-direction, .content-refresh, .filter-button, .discover-button):disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
@@ -976,11 +983,7 @@ button {
     transform: rotate(-90deg);
 }
 
-.search-output-category.collapsed .search-output--users,
-.search-output-category.collapsed .search-output--worlds,
-.search-output-category.collapsed .search-output--avatars,
-.search-output-category.collapsed .search-output--props,
-.search-output-category.collapsed .search-output--groups {
+.search-output-category.collapsed .search-results-grid {
     max-height: 0;
     margin: 0;
     padding: 0;
@@ -988,11 +991,7 @@ button {
     opacity: 0;
 }
 
-.search-output--users,
-.search-output--worlds,
-.search-output--avatars,
-.search-output--props,
-.search-output--groups {
+.search-results-grid {
     transition: max-height 0.3s ease, opacity 0.2s ease, margin 0.3s ease;
     opacity: 1;
     overflow: hidden;
@@ -1003,6 +1002,7 @@ button {
 }
 
 .search-output--node {
+    cursor: pointer;
     min-height: 60px;
     border-radius: var(--border-radii);
     padding: 0;
@@ -1013,17 +1013,13 @@ button {
     flex-direction: column;
     animation: searchResultsAppear 0.3s ease forwards;
     overflow: hidden;
-    background-color: rgba(40, 40, 40, 0.7);
+    background-color: var(--entry-background, rgba(40, 40, 40, 0.7));
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
 }
 
 .search-output--node:hover {
     box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
     background-color: rgba(50, 50, 50, 0.85);
-}
-
-.search-output--node:nth-of-type(odd) {
-    background-color: rgba(50, 50, 50, 0.7);
 }
 
 .search-output--node .thumbnail-container {
@@ -1065,7 +1061,7 @@ button {
     display: flex;
     flex-direction: column;
     flex-grow: 1;
-    min-height: 140px; /* Increased from 120px to accommodate two-line titles */
+    min-width: 0;
 }
 
 .search-result-name {
@@ -1115,10 +1111,6 @@ button {
     font-size: 14px;
     margin-right: 6px;
     opacity: 0.8;
-}
-
-.search-output--users .search-output--node {
-    cursor: pointer;
 }
 
 .search-output--users .search-output--node:hover .search-result-name {
@@ -1179,6 +1171,9 @@ button {
 }
 
 .search-output--node .badge-indicator {
+    max-width: calc(100% - 60px);
+    overflow: hidden;
+    white-space: nowrap;
     position: absolute;
     top: 10px;
     left: 10px;
@@ -1309,7 +1304,7 @@ button {
     flex-direction: column;
     animation: cardResultsAppear 0.3s ease forwards;
     overflow: hidden;
-    background-color: rgba(40, 40, 40, 0.7);
+    background-color: var(--entry-background, rgba(40, 40, 40, 0.7));
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
     cursor: pointer;
     height: auto; /* Allow natural height based on content */
@@ -1318,10 +1313,6 @@ button {
 .friend-list-node:hover, .card-node:hover {
     box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
     background-color: rgba(50, 50, 50, 0.85);
-}
-
-.friend-list-node:nth-of-type(odd), .card-node:nth-of-type(odd) {
-    background-color: rgba(50, 50, 50, 0.7);
 }
 
 .friend-list-node .thumbnail-container, 
@@ -1621,7 +1612,7 @@ button {
     white-space: nowrap;
 }
 
-.friend-history-node:nth-of-type(odd) {
+:nth-child(odd of .friend-history-node:not(.filtered-item, .hidden, [hidden])) {
     background: var(--node-nth-color);
 }
 
@@ -1793,10 +1784,6 @@ button {
     margin-right: 5px;
 }
 
-.avatars-wrapper :where(div):nth-of-type(odd) {
-    background: var(--node-nth-color);
-}
-
 .avatars-wrapper--avatars-node {
     padding: 5px;
     border-radius: var(--border-radii);
@@ -1862,10 +1849,6 @@ button {
     border-radius: var(--border-radii);
     float: left;
     margin-right: 5px;
-}
-
-.worlds-wrapper :where(div):nth-of-type(odd) {
-    background: var(--node-nth-color);
 }
 
 .worlds-wrapper--worlds-node {
@@ -1935,10 +1918,6 @@ button {
     margin-right: 5px;
 }
 
-.props-wrapper :where(div):nth-of-type(odd) {
-    background: var(--node-nth-color);
-}
-
 .props-wrapper--props-node {
     padding: 5px;
     border-radius: var(--border-radii);
@@ -1966,7 +1945,7 @@ button {
     flex-direction: column;
     animation: cardResultsAppear 0.3s ease forwards;
     overflow: hidden;
-    background-color: rgba(40, 40, 40, 0.7);
+    background-color: var(--entry-background, rgba(40, 40, 40, 0.7));
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.2);
     cursor: pointer;
     height: auto;
@@ -1975,10 +1954,6 @@ button {
 .card-node:hover {
     box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
     background-color: rgba(50, 50, 50, 0.85);
-}
-
-.card-node:nth-of-type(odd) {
-    background-color: rgba(50, 50, 50, 0.7);
 }
 
 /* Thumbnail container styles shared with friend-list-node above */
@@ -2185,7 +2160,7 @@ button {
     content: 'No Friends Online :(';
 }
 
-.friends-sidebar-container :is(.friends-sidebar--online-friend-node):nth-child(even) {
+:nth-child(odd of .friends-sidebar--online-friend-node:not(.filtered-item, .hidden, [hidden])) {
     background: rgba(255, 255, 255, 0.1);
 }
 
@@ -2939,11 +2914,11 @@ button {
     background-color: rgba(50, 50, 50, 0.85);
 }
 
-#login-available-credentials-wrapper :is(.login-credential-node):nth-of-type(odd) {
+:nth-child(odd of .login-credential-node:not(.filtered-item, .hidden, [hidden])) {
     background: rgba(50, 50, 50, 0.7);
 }
 
-#login-available-credentials-wrapper :is(.login-credential-node):nth-of-type(odd):hover {
+:nth-child(odd of .login-credential-node:not(.filtered-item, .hidden, [hidden])):hover {
     background: rgba(60, 60, 60, 0.85);
 }
 
@@ -3473,7 +3448,7 @@ button {
     border-radius: var(--border-radii);
 }
 
-.active-instance-node:nth-of-type(odd) {
+:nth-child(odd of .active-instance-node:not(.filtered-item, .hidden, [hidden])) {
     background: var(--node-nth-color);
 }
 
@@ -3929,6 +3904,10 @@ button {
 }
 
 .search-output--worlds .world-tag {
+    max-width: 100%;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     display: inline-block;
     background-color: rgba(255, 255, 255, 0.1);
     border-radius: 10px;
@@ -4725,11 +4704,11 @@ button {
     box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
 }
 
-.notification-item:nth-child(odd) {
+:nth-child(odd of .notification-item:not(.filtered-item, .hidden, [hidden])) {
     background: rgba(255, 255, 255, 0.02);
 }
 
-.notification-item:nth-child(odd):hover {
+:nth-child(odd of .notification-item:not(.filtered-item, .hidden, [hidden])):hover {
     background: rgba(255, 255, 255, 0.07);
 }
 
@@ -6039,107 +6018,40 @@ button {
    SHARES STYLES
    ======= */
 
-/* Shares grid layout */
 .shares-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 15px;
     padding: 10px 0;
 }
 
-/* Share card base styles */
 .share-card {
-    position: relative;
-    cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    border: none;
+    text-align: left;
 }
 
-.share-card:hover {
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
-}
-
-/* Share card overlay for remove functionality */
-.share-card-overlay {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: rgba(0, 0, 0, 0.8);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    transition: opacity 0.2s ease;
-    border-radius: var(--border-radii);
-}
-
-.share-card:hover .share-card-overlay {
-    opacity: 1;
-}
-
-.share-remove-text {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    color: white;
-    font-weight: bold;
-    font-size: 16px;
-    background: rgba(0, 0, 0, 0.8);
-    padding: 12px 16px;
-    border-radius: var(--border-radii);
-    border: 2px solid var(--button-reject-color);
-    backdrop-filter: blur(4px);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-.share-remove-text .material-symbols-outlined {
-    font-size: 22px;
-    color: var(--button-reject-color);
-}
-
-/* Add share card styles */
-.add-share-card {
-    cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
-    border: 2px dashed var(--color-border);
-    background: transparent;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.add-share-card:hover {
-    border-color: var(--color-accent);
-    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
-}
-
-.add-share-content {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 12px;
+.share-remove-icon {
+    margin-right: 6px;
     color: var(--color-text-secondary);
-    text-align: center;
-    padding: 40px 20px;
+    font-size: 22px;
 }
 
-.add-share-content .material-symbols-outlined {
-    font-size: 48px;
-    opacity: 0.7;
+.share-card:is(:hover, :focus-visible) .share-remove-icon {
+    color: var(--color-error);
 }
 
-.add-share-text {
+.shares-grid[data-view] .add-share-card {
+    min-height: 76px;
+    border: 2px dashed var(--color-border);
+    justify-content: center;
     font-size: 16px;
     font-weight: 500;
 }
 
-.add-share-card:hover .add-share-content {
-    color: var(--color-accent);
+.add-share-card:is(:hover, :focus-visible) {
+    border-color: var(--color-accent);
 }
 
-.add-share-card:hover .add-share-content .material-symbols-outlined {
-    opacity: 1;
+.add-share-card .material-symbols-outlined {
+    color: var(--color-accent);
 }
 
 /* Shares modal styles */
@@ -6175,7 +6087,7 @@ button {
 }
 
 .shares-search-results {
-    max-height: 300px;
+    max-height: 354px; /* Four rows plus gaps, padding and borders */
     overflow-y: auto;
     border: 1px solid var(--color-border);
     border-radius: var(--border-radii);
@@ -6191,69 +6103,22 @@ button {
 
 .shares-search-results-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-    gap: 10px;
-    padding: 10px;
+    padding: 8px;
 }
 
 .shares-search-result-card {
-    display: flex;
-    flex-direction: column;
-    background: var(--color-background-dark);
-    border-radius: var(--border-radii);
-    overflow: hidden;
-    cursor: pointer;
-    transition: transform 0.2s ease, box-shadow 0.2s ease;
+    text-align: left;
     border: 1px solid var(--color-border);
 }
 
-.shares-search-result-card:hover {
-    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+.shares-search-result-card:is(:hover, :focus-visible) {
     border-color: var(--color-accent);
-}
-
-.shares-search-result-card .thumbnail-container {
-    aspect-ratio: 1/1;
-    background-size: cover;
-    background-position: center;
-    position: relative;
-    overflow: hidden;
 }
 
 .shares-search-result-card .thumbnail-container img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    position: absolute;
-    top: 0;
-    left: 0;
-}
-
-.shares-search-result-card .card-content {
-    padding: 6px;
-    flex: 1;
-    min-height: 60px;
-}
-
-.shares-search-result-card .card-name {
-    font-size: 12px;
-    font-weight: 500;
-    margin-bottom: 2px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.shares-search-result-card .card-detail {
-    font-size: 10px;
-    color: var(--color-text-secondary);
-    display: flex;
-    align-items: center;
-    gap: 4px;
-}
-
-.shares-search-result-card .card-detail .material-symbols-outlined {
-    font-size: 12px;
 }
 
 /* Transfer Parameters Modal */
@@ -8121,6 +7986,208 @@ button {
     align-content: start;
 }
 
+/* Shared layouts for My Contents, Search & Discover and detail tabs */
+[data-view] {
+    grid-auto-rows: max-content;
+}
+
+[data-view="small"] {
+    grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    gap: 10px;
+}
+
+[data-view="large"] {
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+}
+
+[data-view] > :is(.friend-list-node, .card-node, .search-output--node) {
+    min-width: 0;
+    min-height: 0;
+    max-height: none;
+}
+
+[data-view] :is(.friend-content, .card-content, .search-result-content) {
+    min-width: 0;
+    min-height: 0;
+}
+
+[data-view] .friend-list-node .badge-indicator {
+    bottom: auto;
+    top: 46px;
+    max-width: calc(100% - 20px);
+}
+
+.worlds-wrapper .player-count-indicator {
+    right: auto;
+    left: 8px;
+}
+
+:is([data-view="single"], [data-view="double"]) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    align-content: start;
+}
+
+[data-view="double"],
+.group-members-list {
+    container: double-list / inline-size;
+    /* Cap at two columns and collapse when two readable rows cannot fit. */
+    gap: 8px;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, max(290px, 50% - 4px)), 1fr));
+}
+
+/* Count only visible entries, never headings, loading messages or nested elements. */
+:where([data-view], .group-members-list) > :nth-child(odd of :is(.card-node, .friend-list-node, .search-output--node, .group-member-node):not(.filtered-item, .hidden, [hidden])) {
+    --entry-background: rgba(50, 50, 50, 0.7);
+}
+
+/* Two 290px columns plus the 8px gap. Reverse the shade on every second row. */
+@container double-list (min-width: 588px) {
+    :where([data-view="double"], .group-members-list) > :nth-child(4n + 3 of :is(.card-node, .friend-list-node, .search-output--node, .group-member-node):not(.filtered-item, .hidden, [hidden])) {
+        --entry-background: rgba(40, 40, 40, 0.7);
+    }
+
+    :where([data-view="double"], .group-members-list) > :nth-child(4n of :is(.card-node, .friend-list-node, .search-output--node, .group-member-node):not(.filtered-item, .hidden, [hidden])) {
+        --entry-background: rgba(50, 50, 50, 0.7);
+    }
+}
+
+:is([data-view="single"], [data-view="double"]) > :not(.card-node, .friend-list-node, .search-output--node) {
+    grid-column: 1 / -1;
+}
+
+:is([data-view="single"], [data-view="double"]) > :is(.card-node, .friend-list-node, .search-output--node) {
+    flex-direction: row;
+    align-items: center;
+    gap: 12px;
+    padding: 8px;
+
+    &::before {
+        display: none;
+    }
+
+    & .thumbnail-container {
+        flex-shrink: 0;
+        width: 60px;
+        border-radius: var(--radius-medium);
+    }
+
+    & :is(.friend-content, .card-content, .search-result-content) {
+        padding: 0;
+        flex-flow: row wrap;
+        align-items: center;
+        gap: 4px 6px;
+    }
+
+    & :is(.friend-name, .card-name, .search-result-name, .card-description, .friend-status-details) {
+        flex: 0 0 100%;
+        min-width: 0;
+        margin: 0;
+    }
+
+    & .card-description {
+        display: block;
+        white-space: nowrap;
+    }
+
+    & .card-description:empty {
+        display: none;
+    }
+
+    & .search-result-type {
+        display: none;
+    }
+
+    & .search-result-name {
+        display: block;
+        white-space: nowrap;
+    }
+
+    & :is(.creator-info, .world-tags) {
+        margin: 0;
+        max-width: 100%;
+    }
+
+    & :is(.card-detail, .friend-status-row, .search-result-detail) {
+        margin: 0;
+        padding: 2px 4px;
+        max-width: 100%;
+    }
+
+    & :is(.player-count-indicator, .region-indicator, .badge-indicator) {
+        position: static;
+        padding: 3px 6px;
+        max-width: 100%;
+    }
+
+    & :is(.friend-indicator, .blocked-indicator):not([hidden]) {
+        display: flex;
+        align-items: center;
+        gap: 3px;
+        font-size: 12px;
+        color: #80d597;
+    }
+
+    & .blocked-indicator:not([hidden]) {
+        color: #ff908d;
+    }
+
+    & :is(.friend-indicator, .blocked-indicator, .status-indicator) span {
+        color: inherit;
+        font-size: 14px;
+    }
+
+    /* Anchor actions to the row, outside the thumbnail. */
+    &:has(.card-quick-actions) {
+        padding-right: 50px;
+
+        & .thumbnail-container {
+            position: static;
+            overflow: visible;
+        }
+    }
+
+    & .card-quick-actions {
+        top: 50%;
+        bottom: auto;
+        transform: translateY(-50%);
+        flex-direction: column;
+        gap: 4px;
+    }
+
+    & .status-indicator {
+        top: auto;
+        bottom: calc(50% - 30px);
+        left: 8px;
+        width: 60px;
+        justify-content: center;
+        padding: 2px;
+    }
+
+    & .status-indicator span {
+        font-size: 9px;
+    }
+
+    & .friend-status-details {
+        gap: 2px;
+    }
+
+    & .instance-thumbnail {
+        width: 96px;
+    }
+
+    & .instance-card-user-icons {
+        padding: 0;
+        gap: 2px;
+    }
+
+    & :is(.instance-user-icon, .instance-user-icon-remainder) {
+        width: 16px;
+        height: 16px;
+        border-width: 1px;
+    }
+}
+
 /* Group Details Overlay (self-contained, does not touch .details-shade) */
 
 .group-details-shade {
@@ -8255,16 +8322,20 @@ button {
 }
 
 .group-members-list {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
+    display: grid;
+}
+
+.group-members-list > :is(.group-members-loading, .group-members-empty) {
+    grid-column: 1 / -1;
 }
 
 .group-member-node {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
-    padding: 8px 12px;
+    gap: 6px 12px;
+    padding: 8px;
+    background: var(--entry-background, rgba(40, 40, 40, 0.7));
     border-radius: var(--border-radii);
     cursor: pointer;
     transition: background 0.2s ease;
@@ -8274,12 +8345,10 @@ button {
     background: var(--color-background-hover);
 }
 
-.group-member-node:nth-of-type(odd) {
-    background: var(--node-nth-color);
-}
-
-.group-member-node:nth-of-type(odd):hover {
-    background: var(--color-background-hover);
+.group-member-node .group-member-image {
+    width: 60px;
+    height: 60px;
+    border-radius: var(--radius-medium);
 }
 
 .group-member-image {
@@ -8293,8 +8362,8 @@ button {
 .group-member-info {
     display: flex;
     flex-direction: column;
-    gap: 1px;
-    flex: 1;
+    gap: 4px;
+    flex: 1 1 110px;
     min-width: 0;
 }
 

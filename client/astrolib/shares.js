@@ -104,26 +104,24 @@ function createShareCard(user, onRemove, createElement) {
     // Handle both imageHash (processed) and image (original URL) properties
     const imageHash = user.imageHash || '';
     
-    const card = createElement('div', {
+    const card = createElement('button', {
         className: 'share-card card-node',
+        tooltip: 'Remove Share',
         innerHTML: `
-            <div class="thumbnail-container">
-                <img src="img/ui/placeholder.png" data-hash="${escapeHtml(imageHash)}" class="hidden"/>
-                <div class="share-card-overlay">
-                    <div class="share-remove-text">
-                        <span class="material-symbols-outlined">person_remove</span>
-                        Remove Share
-                    </div>
-                </div>
-            </div>
-            <div class="card-content">
-                <p class="card-name">${apiTextHtml(user.name || 'Unknown User')}</p>
-                <div class="card-detail">
-                    <span class="material-symbols-outlined">share</span>Shared
-                </div>
-            </div>
+            <span class="thumbnail-container">
+                <img src="img/ui/placeholder.png" data-hash="${escapeHtml(imageHash)}" class="hidden" alt=""/>
+            </span>
+            <span class="card-content">
+                <span class="card-name">${apiTextHtml(user.name || 'Unknown User')}</span>
+                <span class="card-detail">
+                    <span class="material-symbols-outlined" aria-hidden="true">share</span>Shared
+                </span>
+            </span>
+            <span class="material-symbols-outlined share-remove-icon" aria-hidden="true">person_remove</span>
         `
     });
+    card.type = 'button';
+    card.setAttribute('aria-label', `Remove share with ${decodeHtmlEntities(user.name || 'Unknown User')}`);
 
     // Set up background image
     const thumbnailContainer = card.querySelector('.thumbnail-container');
@@ -141,15 +139,14 @@ function createShareCard(user, onRemove, createElement) {
 
 // Create the "Add New Share" card
 function createAddShareCard(onAdd, createElement) {
-    const card = createElement('div', {
+    const card = createElement('button', {
         className: 'add-share-card card-node',
         innerHTML: `
-            <div class="add-share-content">
-                <span class="material-symbols-outlined">add</span>
-                <span class="add-share-text">Add New Share</span>
-            </div>
+            <span class="material-symbols-outlined" aria-hidden="true">add</span>
+            <span>Add New Share</span>
         `
     });
+    card.type = 'button';
 
     // Add click handler
     card.addEventListener('click', onAdd);
@@ -336,29 +333,26 @@ function displaySearchResults(userResults, resultsContainer, resultsStatus, onAd
         return;
     }
     
-    // Create results grid
     const resultsGrid = createElement('div', { className: 'shares-search-results-grid' });
-    
+    resultsGrid.dataset.view = 'single';
+
     userResults.forEach(user => {
-        const userCard = createElement('div', {
-            className: 'shares-search-result-card',
+        const userCard = createElement('button', {
+            className: 'shares-search-result-card card-node',
             innerHTML: `
-                <div class="thumbnail-container">
-                    <img src="img/ui/placeholder.png" data-hash="${escapeHtml(user.imageHash || '')}" />
-                </div>
-                <div class="card-content">
-                    <p class="card-name">${apiTextHtml(user.name)}</p>
-                    <div class="card-detail">
-                        <span class="material-symbols-outlined">person_add</span>Add Share
-                    </div>
-                </div>
+                <span class="thumbnail-container">
+                    <img src="img/ui/placeholder.png" data-hash="${escapeHtml(user.imageHash || '')}" alt="" />
+                </span>
+                <span class="card-content">
+                    <span class="card-name">${apiTextHtml(user.name)}</span>
+                    <span class="card-detail">
+                        <span class="material-symbols-outlined" aria-hidden="true">person_add</span>Add Share
+                    </span>
+                </span>
             `
         });
-        
-        // Set up the image hash for loading
-        const img = userCard.querySelector('.thumbnail-container img');
-        img.dataset.hash = user.imageHash || '';
-        
+        userCard.type = 'button';
+
         // Add click handler
         userCard.addEventListener('click', async () => {
             try {
@@ -436,6 +430,7 @@ export async function loadShares(contentId, createElement) {
         
         // Create shares grid
         const sharesGrid = createElement('div', { className: 'shares-grid' });
+        sharesGrid.dataset.view = 'double';
         
         // Add "Add New Share" card first
         const addShareCard = createAddShareCard(() => {

@@ -1176,6 +1176,7 @@ async function loadTabContent(tab, entityId) {
     const grid = document.querySelector(`#${tab}-tab .${entityClassPrefix}-grid`);
     if (!grid) return;
 
+    grid.dataset.view = 'double';
     grid.innerHTML = '<div class="loading-indicator">Loading...</div>';
 
     try {
@@ -1670,13 +1671,13 @@ searchBar.addEventListener('keypress', async (event) => {
             let searchResult = createElement('div', {
                 className: 'search-output--node',
                 innerHTML: `
-                    ${badgeInfo}
                     <div class="thumbnail-container">
                         <img src="img/ui/placeholder.png" data-hash="${escapeHtml(result.imageHash)}" class="hidden"/>
                     </div>
                     <div class="search-result-content">
                         <p class="search-result-name">${apiTextHtml(result.name)}</p>
                         <p class="search-result-type">${apiTextHtml(result.type)}</p>
+                        ${badgeInfo}
                         ${additionalInfo}
                     </div>
                 `,
@@ -3810,6 +3811,52 @@ document.querySelector('#props-refresh')?.addEventListener('click', () => {
     }
     window.API.refreshGetActiveUserProps();
 });
+
+// Keep the controls in sync without changing the fixed lists in detail tabs.
+const contentPages = ['friends', 'avatars', 'worlds', 'props', 'groups', 'search'];
+const contentViews = [];
+
+function applyContentView(layout) {
+    for (const { view, grids } of contentViews) {
+        view.value = layout;
+        for (const grid of grids) grid.dataset.view = layout;
+    }
+}
+
+for (const type of contentPages) {
+    const page = document.getElementById(`display-${type}`);
+    const grids = page.querySelectorAll(type === 'search' ? '.search-results-grid' : `.${type}-wrapper`);
+    const search = page.querySelector('.content-search');
+    const toolbar = document.createElement('div');
+    toolbar.className = 'content-view-controls';
+    const view = document.createElement('select');
+    view.className = 'content-view';
+    view.setAttribute('aria-label', `View layout for ${type}`);
+    view.innerHTML = `
+        <option value="small">Small cards</option>
+        <option value="medium" selected>Medium cards</option>
+        <option value="large">Large cards</option>
+        <option value="single">Single list</option>
+        <option value="double">Double list</option>`;
+    search.replaceWith(toolbar);
+    toolbar.append(search, view);
+
+    contentViews.push({ view, grids });
+    view.addEventListener('change', () => {
+        applyContentView(view.value);
+        localStorage.setItem('contentView', view.value);
+    });
+}
+
+// Migrate the first valid per-page preference in My Contents order, then Search.
+const viewOptions = Array.from(contentViews[0].view.options, option => option.value);
+let savedView = localStorage.getItem('contentView');
+if (!viewOptions.includes(savedView)) {
+    savedView = contentPages.map(type => localStorage.getItem(`contentView.${type}`))
+        .find(layout => viewOptions.includes(layout)) ?? 'medium';
+    localStorage.setItem('contentView', savedView);
+}
+applyContentView(savedView);
 
 document.querySelectorAll('.content-sort').forEach(async (container) => {
     const contentType = container.dataset.content;
