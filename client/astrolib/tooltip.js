@@ -82,12 +82,29 @@ export function setRichTooltip(element, html) {
     richTooltips.set(element, html);
 }
 
+// Select pickers live in Chromium's top layer, above every document z-index.
+// Reopening puts the tooltip last in that layer without dismissing the picker.
+const raiseTooltip = () => {
+    if (overlay.matches(':popover-open')) overlay.hidePopover();
+    overlay.showPopover();
+};
+
+const onPickerInput = (e) => {
+    const menu = e.currentTarget;
+    if (menu.matches(':open') || !overlay.matches(':popover-open')) return;
+    requestAnimationFrame(() => {
+        if (menu.matches(':open') && tooltip.style.visibility === 'visible') raiseTooltip();
+    });
+};
+
 const showTooltip = (e) => {
     // Clear any pending hide timeout to prevent content from being cleared if shown again quickly
     if (hideTooltipTimeout) {
         clearTimeout(hideTooltipTimeout);
         hideTooltipTimeout = null;
     }
+
+    raiseTooltip();
 
     const html = richTooltips.get(e.currentTarget);
     if (html !== undefined) tooltip.innerHTML = html;
@@ -105,10 +122,25 @@ const hideTooltip = () => {
     tooltip.style.transform = 'translateY(5px) scale(0.95)';
 
     // Clear innerHTML after the transition (150ms, matches CSS transition duration)
+    clearTimeout(hideTooltipTimeout);
     hideTooltipTimeout = setTimeout(() => {
+        overlay.hidePopover();
         tooltip.innerHTML = '';
         hideTooltipTimeout = null;
     }, 150);
+};
+
+// Picker options are descendants of the select, so entering them doesn't
+// always fire mouseleave on the button. Limit hover to its on-page bounds.
+const handleMenuHover = (event) => {
+    const { left, right, top, bottom } = event.currentTarget.getBoundingClientRect();
+    const overButton = event.clientX >= left && event.clientX < right &&
+        event.clientY >= top && event.clientY < bottom;
+    if (overButton) {
+        if (event.type === 'mouseenter' || tooltip.style.visibility !== 'visible') showTooltip(event);
+    } else if (tooltip.style.visibility === 'visible') {
+        hideTooltip();
+    }
 };
 
 // Safety mechanism to hide stuck tooltips
@@ -145,7 +177,7 @@ function applyTooltips() {
     if (!overlay.hasAttribute(TOOLTIPS_ENABLED)) {
         // Add both tooltip positioning and safety check to mousemove
         window.addEventListener('mousemove', (e) => {
-            moveTooltip(e);
+            if (tooltip.style.visibility === 'visible') moveTooltip(e);
             safetyCheck(e);
         });
         overlay.setAttribute(TOOLTIPS_ENABLED, 'true');
@@ -160,9 +192,16 @@ function applyTooltips() {
         if (e.hasAttribute(HAS_TOOLTIP)) {
             log('[astrolib/tooltip.js] Node already has tooltip applied, skipping...');
         } else {
-            e.addEventListener('mouseenter', showTooltip);
             e.addEventListener('mouseleave', hideTooltip);
             e.addEventListener('mouseup', hideTooltip);
+            if (e.matches('.content-menu')) {
+                e.addEventListener('mouseenter', handleMenuHover);
+                e.addEventListener('mousemove', handleMenuHover);
+                e.addEventListener('pointerdown', onPickerInput);
+                e.addEventListener('keydown', onPickerInput);
+            } else {
+                e.addEventListener('mouseenter', showTooltip);
+            }
             e.setAttribute(HAS_TOOLTIP, 'true');
         }
     });

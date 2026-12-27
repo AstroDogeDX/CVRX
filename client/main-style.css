@@ -775,7 +775,7 @@ button {
 }
 
 .content-search,
-:is(.content-sort-order, .content-view),
+.content-menu,
 .content-sort-direction,
 .content-refresh,
 .filter-button,
@@ -831,15 +831,93 @@ button {
     grid-area: content-sort;
 }
 
-:is(.content-sort-order, .content-view) {
-    padding: 0 10px;
-    font-size: 14px;
+.content-menu,
+.content-menu::picker(select) {
+    appearance: base-select;
+}
+
+.content-menu {
+    width: 62px;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    padding: 0 7px;
     cursor: pointer;
 }
 
-:is(.content-sort-order, .content-view) option {
-    background: #282828;
-    color: var(--color-text-primary);
+.content-menu selectedcontent {
+    display: flex;
+}
+
+.content-menu selectedcontent .content-menu-label {
+    display: none;
+}
+
+.content-menu [data-icon]::before {
+    content: attr(data-icon);
+}
+
+.content-menu::picker-icon,
+.content-menu option::checkmark {
+    font-family: 'Material Symbols Outlined';
+    font-size: 18px;
+    line-height: 1;
+}
+
+.content-menu::picker-icon {
+    content: 'expand_more';
+    color: var(--color-text-secondary);
+    transition: transform 150ms;
+}
+
+.content-menu:open::picker-icon {
+    transform: rotate(180deg);
+}
+
+.content-menu::picker(select) {
+    position-area: bottom span-left;
+    margin: 6px 0;
+    width: 208px;
+    padding: 5px;
+    background: #242424;
+    border: 1px solid var(--color-border-light);
+    border-radius: var(--radius-large);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.content-menu option {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px;
+    font-size: 14px;
+    border-radius: var(--radius-medium);
+    cursor: pointer;
+}
+
+.content-menu option [data-icon] {
+    font-size: 20px;
+    color: var(--color-text-secondary);
+}
+
+.content-menu option:is(:hover, :focus-visible) {
+    background: var(--color-background-lighter);
+}
+
+.content-menu option:checked {
+    background: rgba(var(--color-accent-rgb), 0.22);
+}
+
+.content-menu option:checked [data-icon],
+.content-menu option::checkmark {
+    color: #ff8059;
+}
+
+.content-menu option::checkmark {
+    content: 'check';
+    order: 1;
+    margin-left: auto;
 }
 
 .content-sort-direction,
@@ -849,7 +927,7 @@ button {
     font-size: 22px;
 }
 
-:is(.content-sort-order, .content-view),
+.content-menu,
 .content-sort-direction {
     height: 100%;
 }
@@ -882,11 +960,13 @@ button {
 }
 
 .content-search:hover,
-:is(.content-sort-order, .content-view, .content-sort-direction, .content-refresh, .filter-button, .discover-button):enabled:hover {
+:is(.content-menu, .content-sort-direction, .content-refresh, .filter-button, .discover-button):enabled:hover {
     background-color: var(--color-background-lighter);
     border-color: var(--color-border-hover);
 }
 
+.content-menu:open,
+.content-menu:open:enabled:hover,
 .filter-button.active,
 .filter-button.active:enabled:hover,
 :is(.content-sort-direction, .content-refresh, .discover-button):enabled:active {
@@ -895,12 +975,12 @@ button {
 }
 
 .content-search:focus-within,
-:is(.content-sort-order, .content-view, .content-sort-direction, .content-refresh, .filter-button, .discover-button):focus-visible {
+:is(.content-menu, .content-sort-direction, .content-refresh, .filter-button, .discover-button):focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: 1px;
 }
 
-:is(.content-sort-order, .content-view, .content-sort-direction, .content-refresh, .filter-button, .discover-button):disabled {
+:is(.content-menu, .content-sort-direction, .content-refresh, .filter-button, .discover-button):disabled {
     opacity: 0.5;
     cursor: not-allowed;
 }
@@ -3567,11 +3647,13 @@ button {
 
 #tooltip-overlay {
     position: fixed;
-    left: 0;
-    top: 0;
+    inset: 0;
     width: 100%;
     height: 100%;
-    z-index: 10000; /* Ensure tooltip overlay is above all other elements */
+    margin: 0;
+    padding: 0;
+    border: none;
+    background: transparent;
     pointer-events: none; /* Allow clicks to pass through the overlay */
 }
 
@@ -3590,7 +3672,6 @@ button {
     visibility: hidden;
     transform: translateY(5px) scale(0.95); /* Initial state for transition */
     font-size: 15px; /* Slightly adjusted font size */
-    z-index: 10000; /* Ensure tooltips are always on top of everything */
     transition: opacity 0.15s ease-in-out, visibility 0.15s ease-in-out, transform 0.15s ease-in-out; /* Smooth transitions */
     pointer-events: none; /* Ensure tooltip doesn't interfere with mouse events on elements below */
 }

@@ -3338,8 +3338,6 @@ window.API.onMatureContentConfigUpdate((_event, matureConfig) => {
     }
 });
 
-applyTooltips();
-
 // Settings page tab switching
 document.querySelectorAll('.settings-tab').forEach(tab => {
     tab.addEventListener('click', () => {
@@ -3812,6 +3810,37 @@ document.querySelector('#props-refresh')?.addEventListener('click', () => {
     window.API.refreshGetActiveUserProps();
 });
 
+const layoutChoices = [
+    ['small', 'apps', 'Small cards'],
+    ['medium', 'grid_view', 'Medium cards'],
+    ['large', 'crop_square', 'Large cards'],
+    ['single', 'view_list', 'Single list'],
+    ['double', 'view_column_2', 'Double list'],
+];
+const sortChoices = [
+    ['Name', 'sort_by_alpha', 'Name'],
+    ['LastUpdated', 'update', 'Last Updated'],
+    ['Age', 'calendar_month', 'Upload Date'],
+];
+
+// Chromium copies the chosen option into selectedcontent, including on
+// programmatic changes. The select handles focus, dismissal and keyboard input.
+function createContentMenu(className, label, choices) {
+    const menu = createElement('select', {
+        className: `content-menu ${className}`,
+        tooltip: label,
+        innerHTML: `
+            <button type="button"><selectedcontent></selectedcontent></button>
+            ${choices.map(([value, icon, text]) => `
+                <option value="${value}">
+                    <span class="material-symbols-outlined" data-icon="${icon}" aria-hidden="true"></span>
+                    <span class="content-menu-label">${text}</span>
+                </option>`).join('')}`,
+    });
+    menu.setAttribute('aria-label', label);
+    return menu;
+}
+
 // Keep the controls in sync without changing the fixed lists in detail tabs.
 const contentPages = ['friends', 'avatars', 'worlds', 'props', 'groups', 'search'];
 const contentViews = [];
@@ -3829,15 +3858,7 @@ for (const type of contentPages) {
     const search = page.querySelector('.content-search');
     const toolbar = document.createElement('div');
     toolbar.className = 'content-view-controls';
-    const view = document.createElement('select');
-    view.className = 'content-view';
-    view.setAttribute('aria-label', `View layout for ${type}`);
-    view.innerHTML = `
-        <option value="small">Small cards</option>
-        <option value="medium" selected>Medium cards</option>
-        <option value="large">Large cards</option>
-        <option value="single">Single list</option>
-        <option value="double">Double list</option>`;
+    const view = createContentMenu('content-view', 'View layout', layoutChoices);
     search.replaceWith(toolbar);
     toolbar.append(search, view);
 
@@ -3849,7 +3870,7 @@ for (const type of contentPages) {
 }
 
 // Migrate the first valid per-page preference in My Contents order, then Search.
-const viewOptions = Array.from(contentViews[0].view.options, option => option.value);
+const viewOptions = layoutChoices.map(([value]) => value);
 let savedView = localStorage.getItem('contentView');
 if (!viewOptions.includes(savedView)) {
     savedView = contentPages.map(type => localStorage.getItem(`contentView.${type}`))
@@ -3860,8 +3881,10 @@ applyContentView(savedView);
 
 document.querySelectorAll('.content-sort').forEach(async (container) => {
     const contentType = container.dataset.content;
-    const orderDropdown = container.querySelector('.content-sort-order');
+    const orderDropdown = createContentMenu('content-sort-order', 'Sort by', sortChoices);
+    container.prepend(orderDropdown);
     const directionButton = container.querySelector('.content-sort-direction');
+    orderDropdown.disabled = directionButton.disabled = true;
     let sort;
 
     const showSort = (newSort) => {
@@ -3888,7 +3911,10 @@ document.querySelectorAll('.content-sort').forEach(async (container) => {
     directionButton.addEventListener('click', () => changeSort({ ...sort, ascending: !sort.ascending }));
 
     showSort((await window.API.getConfig()).ContentSort[contentType]);
+    orderDropdown.disabled = directionButton.disabled = false;
 });
+
+applyTooltips();
 
 // Props and World functions moved to user_content.js module
 

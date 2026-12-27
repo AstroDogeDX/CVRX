@@ -203,11 +203,6 @@
           </button>
         </div>
         <div class="content-sort" data-content="avatars">
-          <select class="content-sort-order" aria-label="Sort by" data-tooltip="Sort by">
-            <option value="Name">Name</option>
-            <option value="LastUpdated">Last Updated</option>
-            <option value="Age">Upload Date</option>
-          </select>
           <button class="content-sort-direction material-symbols-outlined" aria-label="Reverse sort order">arrow_upward</button>
         </div>
         <button id="avatars-refresh" class="content-refresh material-symbols-outlined" aria-label="Reload avatars" data-tooltip="Reload avatars">refresh</button>
@@ -229,11 +224,6 @@
           </button>
         </div>
         <div class="content-sort" data-content="worlds">
-          <select class="content-sort-order" aria-label="Sort by" data-tooltip="Sort by">
-            <option value="Name">Name</option>
-            <option value="LastUpdated">Last Updated</option>
-            <option value="Age">Upload Date</option>
-          </select>
           <button class="content-sort-direction material-symbols-outlined" aria-label="Reverse sort order">arrow_upward</button>
         </div>
         <button id="worlds-refresh" class="content-refresh material-symbols-outlined" aria-label="Reload worlds" data-tooltip="Reload worlds">refresh</button>
@@ -258,11 +248,6 @@
           </button>
         </div>
         <div class="content-sort" data-content="props">
-          <select class="content-sort-order" aria-label="Sort by" data-tooltip="Sort by">
-            <option value="Name">Name</option>
-            <option value="LastUpdated">Last Updated</option>
-            <option value="Age">Upload Date</option>
-          </select>
           <button class="content-sort-direction material-symbols-outlined" aria-label="Reverse sort order">arrow_upward</button>
         </div>
         <button id="props-refresh" class="content-refresh material-symbols-outlined" aria-label="Reload props" data-tooltip="Reload props">refresh</button>
@@ -644,7 +629,7 @@
 
     </div>
     <!-- TOOLTIP LAYER -->
-    <div id="tooltip-overlay">
+    <div id="tooltip-overlay" popover="manual">
       <div id="tooltip"></div>
     </div>
   </div>
